@@ -1,0 +1,111 @@
+# Source-built extension versions
+
+`ivorysql-highgobase` does not install PGDG, ParadeDB or Supabase binary
+packages. Every third-party extension below is compiled from the pinned source
+tag or commit in `extensions.env` by `build-extensions.sh`.
+
+The image runs IvorySQL 5.6, which is based on PostgreSQL 18.6. IvorySQL's
+bundled `contrib` modules are built from the same IvorySQL source tree.
+
+## Supabase and HighgoBase core extensions
+
+| Extension | Source repository | Source pin | Source release | Extension version |
+| --- | --- | --- | --- | --- |
+| `pg_net` | `github.com/supabase/pg_net` | `v0.20.5` | 0.20.5 | 0.20.5 |
+| `pgsodium` | `github.com/michelp/pgsodium` | `256934e` | 3.1.11 | 3.1.11 |
+| `supabase_vault` | `github.com/supabase/vault` | `v0.3.2` | 0.3.2 | 0.3.2 |
+| `pgmq` | `github.com/pgmq/pgmq` | `v1.13.2` | 1.13.2 | 1.13.2 |
+| `pgjwt` | `github.com/michelp/pgjwt` | `f3d82fd` | 0.2.0 | 0.2.0 |
+| `index_advisor` | `github.com/supabase/index_advisor` | `v0.2.1` | 0.2.1 | 0.2.1 |
+| `pg_graphql` | `github.com/supabase/pg_graphql` | `v1.6.3` | 1.6.3 | 1.6.3 |
+| `pg_jsonschema` | `github.com/supabase/pg_jsonschema` | `v0.3.4` | 0.3.4 | 0.3.4 |
+| `wrappers` | `github.com/supabase/wrappers` | `v0.6.4` | 0.6.4 | 0.6.4 |
+| `pg_search` | `github.com/paradedb/paradedb` | `v0.21.4` | 0.21.4 | 0.21.4 |
+
+The Rust/pgrx extensions are built with their required pgrx versions:
+`pg_graphql` and `wrappers` use pgrx 0.19.2; `pg_jsonschema` and `pg_search`
+use pgrx 0.16.1. They are built against the image's own IvorySQL `pg_config`.
+`wrappers` is compiled with the upstream release feature set
+`pg18,all_fdws` (native and WASM FDWs). `pg_search` uses its upstream default
+feature set (`pg18`); its optional `icu` tokenizer is not enabled because
+ParadeDB builds ICU 76 from source for it, while this image uses bookworm's
+ICU 72.
+
+## Spatial, time-series and graph extensions
+
+| Extension | Source repository | Source pin | Source release | Extension version |
+| --- | --- | --- | --- | --- |
+| `postgis` | `github.com/postgis/postgis` | `3.7.0` | 3.7.0 | 3.7.0 |
+| `postgis_raster` | `github.com/postgis/postgis` | `3.7.0` | 3.7.0 | 3.7.0 |
+| `postgis_topology` | `github.com/postgis/postgis` | `3.7.0` | 3.7.0 | 3.7.0 |
+| `postgis_sfcgal` | `github.com/postgis/postgis` | `3.7.0` | 3.7.0 | 3.7.0 |
+| `address_standardizer` | `github.com/postgis/address_standardizer` | `v3.7.0` | 3.7.0 | 3.7 |
+| `address_standardizer_data_us` | `github.com/postgis/address_standardizer` | `v3.7.0` | 3.7.0 | 3.7 |
+| `postgis_tiger_geocoder` | `github.com/postgis/postgis_tiger_geocoder` | `2025.2` | 2025.2 | 2025.2 |
+| `pgrouting` | `github.com/pgRouting/pgrouting` | `v4.0.2` | 4.0.2 | 4.0.2 |
+| `timescaledb` | `github.com/timescale/timescaledb` | `2.32.0` | 2.32.0 | 2.32.0 |
+| `age` | `github.com/apache/age` | `PG18/v1.8.0-rc0` | 1.8.0-rc0 | 1.8.0 |
+| `pg_sphere` | `github.com/postgrespro/pgsphere` | `1.5.2` | 1.5.2 | 1.5.2 |
+| `pointcloud` | `github.com/pgpointcloud/pointcloud` | `v1.2.5` | 1.2.5 | 1.2.5 |
+
+## Operations, auditing and planner extensions
+
+| Extension | Source repository | Source pin | Source release | Extension version |
+| --- | --- | --- | --- | --- |
+| `pgtap` | `github.com/theory/pgtap` | `v1.3.4` | 1.3.4 | 1.3.4 |
+| `pg_repack` | `github.com/reorg/pg_repack` | `ver_1.5.3` | 1.5.3 | 1.5.3 |
+| `rum` | `github.com/postgrespro/rum` | `1.3.15` | 1.3.15 | 1.3 |
+| `wal2json` | `github.com/eulerto/wal2json` | `wal2json_2_7` | 2.7 | n/a (logical decoding plugin) |
+| `pglogical` | `github.com/2ndQuadrant/pglogical` | `REL2_4_8` | 2.4.8 | 2.4.8 |
+| `pg_cron` | `github.com/citusdata/pg_cron` | `v1.6.8` | 1.6.8 | 1.6 |
+| `pg_partman` | `github.com/pgpartman/pg_partman` | `v5.5.1` | 5.5.1 | 5.5.1 |
+| `pgaudit` | `github.com/pgaudit/pgaudit` | `18.1` | 18.1 | 18.1 |
+| `pgauditlogtofile` | `github.com/fmbiete/pgauditlogtofile` | `v1.8.7` | 1.8.7 | 1.8 |
+| `credcheck` | `github.com/HexaCluster/credcheck` | `v6.0` | 6.0 | 6.0.0 |
+| `pg_hint_plan` | `github.com/ossc-db/pg_hint_plan` | `REL18_1_8_1` | 1.8.1 | 1.8.1 |
+| `pg_qualstats` | `github.com/powa-team/pg_qualstats` | `2.1.4` | 2.1.4 | 2.1.4 |
+| `pg_stat_kcache` | `github.com/powa-team/pg_stat_kcache` | `REL2_3_2` | 2.3.2 | 2.3.2 |
+| `pg_track_settings` | `github.com/rjuju/pg_track_settings` | `2.1.2` | 2.1.2 | 2.1.2 |
+| `pg_wait_sampling` | `github.com/postgrespro/pg_wait_sampling` | `v1.1.11` | 1.1.11 | 1.1 |
+| `hypopg` | `github.com/hypopg/hypopg` | `1.4.5` | 1.4.5 | 1.4.5 |
+| `plpgsql_check` | `github.com/okbob/plpgsql_check` | `v2.10.16` | 2.10.16 | 2.10 |
+| `plprofiler` | `github.com/bigsql/plprofiler` | `REL4_2_5` | 4.2.5 | 4.2 |
+| `vector` | `github.com/pgvector/pgvector` | `v0.8.7` | 0.8.7 | 0.8.7 |
+| `http` | `github.com/pramsey/pgsql-http` | `v1.7.2` | 1.7.2 | 1.7 |
+| `oracle_fdw` | `github.com/laurenz/oracle_fdw` | `ORACLE_FDW_2_9_0` | 2.9.0 | 1.2 |
+| `pgagent` | `github.com/pgadmin-org/pgagent` | `pgagent-4.2.3` | 4.2.3 | 4.2 (binary + SQL extension) |
+
+`oracle_fdw` is built only when Oracle Instant Client is downloaded. Set
+`INSTALL_ORACLE_CLIENT=false` to skip both the client and `oracle_fdw`.
+
+## Source release versus extension version
+
+Some upstream projects version their package/source release separately from the
+PostgreSQL `default_version` in the extension control file. For example,
+`rum` 1.3.15 installs extension version 1.3, `pg_cron` 1.6.8 installs extension
+version 1.6, `pg_wait_sampling` 1.1.11 installs extension version 1.1,
+`plpgsql_check` 2.10.16 installs extension version 2.10, `http` 1.7.2 installs
+extension version 1.7, and `oracle_fdw` 2.9.0 installs extension version 1.2.
+Both values are listed above so the installed extension can be matched against
+`pg_available_extensions`.
+
+`pg_net` is tagged `v0.20.5`, but its upstream Makefile still defaults
+`EXTVERSION` to 0.20.4. The build forces `EXTVERSION=0.20.5`, so the control
+file and SQL script are generated as 0.20.5.
+
+The pgrx-based extensions (`pg_graphql`, `pg_jsonschema`, `wrappers` and
+`pg_search`) use `@CARGO_VERSION@` in their upstream control templates. The
+installed version is therefore the crate version from each Cargo.toml, which
+matches the source tag listed above.
+
+`wal2json` does not ship a PostgreSQL extension control file; it is loaded
+through `wal_level=logical` as a logical decoding output plugin. `pgagent` is
+installed both as a standalone scheduler binary and, through
+`PG_EXTENSION=ON`, with a `pgagent.control` control file (extension version
+4.2). Only `wal2json` is absent from `pg_available_extensions`.
+
+## Excluded extension
+
+`pg_textsearch` is intentionally excluded because it registers the same `bm25`
+access method as `pg_search`. `pg_search` is the BM25 provider used by
+HighgoBase. `pg_textsearch` remains hidden in the Studio extension list.

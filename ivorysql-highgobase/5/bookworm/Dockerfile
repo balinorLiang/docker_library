@@ -1,0 +1,358 @@
+# IvorySQL 5.6 HighgoBase standalone image.
+#
+# Every third-party extension is built from a pinned source tag or commit.
+# Version pins live in extensions.env; the human-readable table is
+# EXTENSIONS.md. The upstream docker_library/5 build files are untouched.
+
+FROM debian:bookworm-slim AS builder
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+ARG USE_CHINA_MIRROR=false
+ARG BUILD_JOBS=2
+ARG CARGO_BUILD_JOBS=2
+ARG RUST_VERSION=1.97.1
+ARG RUSTUP_DIST_SERVER=https://static.rust-lang.org
+ARG RUSTUP_UPDATE_ROOT=https://static.rust-lang.org/rustup
+ARG INSTALL_ORACLE_CLIENT=true
+
+RUN if [ "$USE_CHINA_MIRROR" = "true" ]; then \
+        sed -i 's/deb.debian.org/mirrors.ustc.edu.cn/g' /etc/apt/sources.list.d/debian.sources; \
+    fi
+
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends \
+        autoconf \
+        automake \
+        bison \
+        build-essential \
+        ca-certificates \
+        clang \
+        cmake \
+        curl \
+        file \
+        flex \
+        gawk \
+        gettext \
+        git \
+        libaio-dev \
+        libboost-all-dev \
+        libcgal-dev \
+        libclang-dev \
+        libcurl4-openssl-dev \
+        libedit-dev \
+        libffi-dev \
+        libgdal-dev \
+        libgeos-dev \
+        libgeotiff-dev \
+        libicu-dev \
+        libjson-c-dev \
+        libkrb5-dev \
+        libldap2-dev \
+        liblz4-dev \
+        libnuma-dev \
+        libossp-uuid-dev \
+        libpam0g-dev \
+        libpcre2-dev \
+        libperl-dev \
+        libprotobuf-c-dev \
+        libproj-dev \
+        libreadline-dev \
+        libsasl2-dev \
+        libselinux1-dev \
+        libsepol-dev \
+        libsfcgal-dev \
+        libsnappy-dev \
+        libsodium-dev \
+        libsqlite3-dev \
+        libssl-dev \
+        libsystemd-dev \
+        libtiff-dev \
+        libtool \
+        libxml2-dev \
+        libxslt1-dev \
+        libzstd-dev \
+        llvm \
+        llvm-dev \
+        m4 \
+        ninja-build \
+        patch \
+        perl \
+        pkg-config \
+        protobuf-c-compiler \
+        python3 \
+        python3-dev \
+        python3-pip \
+        python3-psycopg2 \
+        python3-setuptools \
+        tcl-dev \
+        unzip \
+        uuid-dev \
+        wget \
+        xz-utils \
+        zlib1g-dev; \
+    rm -rf /var/lib/apt/lists/*
+
+ENV RUSTUP_HOME=/usr/local/rustup \
+    CARGO_HOME=/usr/local/cargo \
+    RUSTUP_DIST_SERVER=$RUSTUP_DIST_SERVER \
+    RUSTUP_UPDATE_ROOT=$RUSTUP_UPDATE_ROOT \
+    PATH=/usr/local/cargo/bin:$PATH
+
+RUN set -eux; \
+    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+        | sh -s -- -y --profile minimal --default-toolchain "$RUST_VERSION"; \
+    rustc --version; \
+    cargo --version
+
+ARG IVORY_VERSION=5.6
+
+ENV IVORY_MAJOR=5 \
+    IVORY_VERSION=$IVORY_VERSION \
+    PG_PREFIX=/var/local/ivorysql/ivorysql-5
+
+RUN set -eux; \
+    groupadd -g 1000 ivorysql; \
+    useradd -u 1000 -g ivorysql -d /var/local/ivorysql -s /bin/sh ivorysql; \
+    mkdir -p /var/local/ivorysql /usr/src/ivorysql /var/lib/ivorysql /docker-entrypoint-initdb.d; \
+    chown -R ivorysql:ivorysql /var/local/ivorysql /usr/src/ivorysql /var/lib/ivorysql
+
+RUN set -eux; \
+    curl --fail --location --show-error --silent --retry 5 --retry-connrefused \
+        "https://github.com/IvorySQL/IvorySQL/archive/refs/tags/IvorySQL_$IVORY_VERSION.tar.gz" \
+        -o /tmp/ivorysql.tar.gz; \
+    tar --extract --gzip --file /tmp/ivorysql.tar.gz \
+        --directory /usr/src/ivorysql --strip-components 1; \
+    rm -f /tmp/ivorysql.tar.gz; \
+    cd /usr/src/ivorysql; \
+    ./configure \
+        --prefix="$PG_PREFIX" \
+        --enable-rpath \
+        --with-tcl \
+        --with-python \
+        --with-gssapi \
+        --with-pam \
+        --with-ldap \
+        --with-openssl \
+        --with-libedit-preferred \
+        --with-uuid=e2fs \
+        --with-ossp-uuid \
+        --with-libxml \
+        --with-libxslt \
+        --with-perl \
+        --with-icu; \
+    make -j"$BUILD_JOBS"; \
+    make install; \
+    make -C contrib -j"$BUILD_JOBS"; \
+    make -C contrib install
+
+RUN set -eux; \
+    mkdir -p /opt/ivorysql/oracle /tmp/oracle-client; \
+    if [ "$INSTALL_ORACLE_CLIENT" = "true" ]; then \
+        case "$(dpkg --print-architecture)" in \
+            amd64) oarch="linuxx64" ;; \
+            arm64) oarch="linux-arm64" ;; \
+            *) echo "Unsupported architecture for Oracle Instant Client: $(dpkg --print-architecture)" >&2; exit 1 ;; \
+        esac; \
+        base="https://download.oracle.com/otn_software/linux/instantclient"; \
+        curl --fail --location --show-error --silent --retry 5 --retry-connrefused \
+            "$base/instantclient-basiclite-$oarch.zip" -o /tmp/oracle-client/basic.zip; \
+        curl --fail --location --show-error --silent --retry 5 --retry-connrefused \
+            "$base/instantclient-sdk-$oarch.zip" -o /tmp/oracle-client/sdk.zip; \
+        unzip -q /tmp/oracle-client/basic.zip -d /tmp/oracle-client/basic; \
+        unzip -q /tmp/oracle-client/sdk.zip -d /tmp/oracle-client/sdk; \
+        ic_dir="$(find /tmp/oracle-client/basic -mindepth 1 -maxdepth 1 -type d -name 'instantclient_*' | head -n 1)"; \
+        sdk_dir="$(find /tmp/oracle-client/sdk -mindepth 1 -maxdepth 1 -type d -name 'instantclient_*' | head -n 1)"; \
+        [ -n "$ic_dir" ] || { echo "Could not locate Oracle Instant Client directory" >&2; exit 1; }; \
+        [ -n "$sdk_dir" ] || { echo "Could not locate Oracle Instant Client SDK directory" >&2; exit 1; }; \
+        cp -a "$ic_dir"/. /opt/ivorysql/oracle/; \
+        cp -a "$sdk_dir"/sdk /opt/ivorysql/oracle/; \
+        ln -sf "$(basename "$(find /opt/ivorysql/oracle -maxdepth 1 -name 'libclntsh.so.*' | head -n 1)")" /opt/ivorysql/oracle/libclntsh.so; \
+        ln -sf "$(basename "$(find /opt/ivorysql/oracle -maxdepth 1 -name 'libocci.so.*' | head -n 1)")" /opt/ivorysql/oracle/libocci.so; \
+    else \
+        echo "Skipping Oracle Instant Client (INSTALL_ORACLE_CLIENT=false)"; \
+    fi; \
+    rm -rf /tmp/oracle-client
+
+COPY build-extensions.sh extensions.env /usr/local/bin/
+RUN chmod +x /usr/local/bin/build-extensions.sh
+RUN /usr/local/bin/build-extensions.sh
+
+# pgsodium and supabase_vault are preloaded and, by default, look for a key
+# script at $SHAREDIR/extension/pgsodium_getkey. Install one so a bare
+# docker run works without the HighgoBase compose overrides; the compose
+# file still points both GUCs at the bind-mounted pgsodium_getkey.sh.
+RUN set -eux; \
+    SHAREDIR="$(/var/local/ivorysql/ivorysql-$IVORY_MAJOR/bin/pg_config --sharedir)"; \
+    getkey="$SHAREDIR/extension/pgsodium_getkey"; \
+    printf '%s\n' \
+        '#!/bin/sh' \
+        'set -eu' \
+        'if [ -n "${PGSODIUM_SERVER_SECRET:-}" ]; then' \
+        '    printf "%s" "$PGSODIUM_SERVER_SECRET"' \
+        '    exit 0' \
+        'fi' \
+        'KEY_FILE="${PGDATA:-/var/local/ivorysql/ivorysql-$IVORY_MAJOR/data}/root.key"' \
+        'if [ ! -f "$KEY_FILE" ]; then' \
+        '    openssl rand -hex 32 | tr -d "\n" > "$KEY_FILE"' \
+        '    chmod 600 "$KEY_FILE"' \
+        'fi' \
+        'cat "$KEY_FILE"' \
+        > "$getkey"; \
+    chmod 755 "$getkey"
+
+# Keep every runtime shared library used by the PostgreSQL server, extension
+# modules and extension command-line tools. The final image is the same Debian
+# release, but intentionally does not contain PostgreSQL server packages.
+RUN set -eux; \
+    PGBIN="$PG_PREFIX/bin"; \
+    PKGLIBDIR="$("$PGBIN/pg_config" --pkglibdir)"; \
+    mkdir -p /opt/ivorysql/ext-libs /opt/ivorysql/ext-share; \
+    export LD_LIBRARY_PATH="/opt/ivorysql/ext-libs:$PG_PREFIX/lib:/opt/ivorysql/oracle${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"; \
+    scan=/tmp/ivory-ext-scan; next=/tmp/ivory-ext-next; \
+    : > "$scan"; \
+    { \
+        find "$PKGLIBDIR" -maxdepth 1 \( -type f -o -type l \) -name '*.so*'; \
+        find "$PGBIN" -maxdepth 1 -type f -perm /111; \
+        [ -x /usr/local/bin/pgagent ] && echo /usr/local/bin/pgagent; \
+    } >> "$scan"; \
+    while [ -s "$scan" ]; do \
+        : > "$next"; \
+        while IFS= read -r obj; do \
+            [ -e "$obj" ] || continue; \
+            ldd "$obj" 2>/dev/null || true; \
+        done < "$scan" \
+            | awk '/=> \// {print $3} /^[[:space:]]*\/.*\.so/ {print $1}' \
+            | sort -u \
+            | while IFS= read -r dep; do \
+                case "$(basename "$dep")" in \
+                    libc.so.*|libm.so.*|libpthread.so.*|libdl.so.*|librt.so.*|libresolv.so.*|libutil.so.*|ld-linux*.so.*) continue ;; \
+                esac; \
+                soname="$(readelf -d "$dep" 2>/dev/null | sed -n 's/.*(SONAME).*\[\(.*\)\].*/\1/p')"; \
+                [ -n "$soname" ] || soname="$(basename "$dep")"; \
+                if [ -e "/opt/ivorysql/ext-libs/$soname" ]; then \
+                    continue; \
+                fi; \
+                cp -Lf "$dep" "/opt/ivorysql/ext-libs/$soname"; \
+                echo "/opt/ivorysql/ext-libs/$soname"; \
+            done >> "$next"; \
+        mv "$next" "$scan"; \
+    done; \
+    rm -f "$scan"; \
+    for dir in proj gdal; do \
+        if [ -d "/usr/share/$dir" ]; then cp -a "/usr/share/$dir" /opt/ivorysql/ext-share/; fi; \
+    done
+
+RUN rm -rf /usr/src/ivorysql /usr/local/share/doc /usr/local/share/man
+RUN chown -R ivorysql:ivorysql /var/local/ivorysql/ivorysql-$IVORY_MAJOR
+RUN wget -O /usr/local/bin/gosu "https://github.com/tianon/gosu/releases/download/1.11/gosu-$(dpkg --print-architecture)" \
+    && chmod +x /usr/local/bin/gosu
+
+FROM debian:bookworm-slim
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+LABEL org.opencontainers.image.title="IvorySQL HighgoBase" \
+      org.opencontainers.image.description="IvorySQL 5.6 in PostgreSQL mode with the HighgoBase source-built extension bundle" \
+      org.opencontainers.image.version="5.6" \
+      org.opencontainers.image.vendor="HighgoBase" \
+      com.highgobase.image.variant="standalone"
+
+RUN set -eux; \
+    groupadd -g 1000 ivorysql; \
+    useradd -u 1000 -g ivorysql -d /var/local/ivorysql -s /bin/sh ivorysql; \
+    mkdir -p /docker-entrypoint-initdb.d
+
+COPY --from=builder --chown=ivorysql:ivorysql /var/local/ivorysql /var/local/ivorysql/
+COPY --from=builder --chown=ivorysql:ivorysql /opt/ivorysql/ext-libs /opt/ivorysql/ext-libs
+COPY --from=builder --chown=ivorysql:ivorysql /opt/ivorysql/ext-share /opt/ivorysql/ext-share
+COPY --from=builder --chown=ivorysql:ivorysql /opt/ivorysql/oracle /opt/ivorysql/oracle
+COPY --from=builder --chown=ivorysql:ivorysql /usr/local/bin/gosu /usr/local/bin/gosu
+COPY --from=builder --chown=ivorysql:ivorysql /usr/local/bin/pgagent /usr/local/bin/pgagent
+COPY extensions.env /usr/local/share/ivorysql-highgobase/extensions.env
+COPY EXTENSIONS.md /usr/local/share/ivorysql-highgobase/EXTENSIONS.md
+
+ENV IVORY_MAJOR=5 \
+    IVORY_VERSION=5.6 \
+    POSTGRES_INITDB_ARGS="--encoding=UTF8 --locale=C.UTF-8 --dbmode=pg" \
+    IVORYSQL_SHARED_PRELOAD_LIBRARIES="timescaledb,gb18030_2022,pg_stat_statements,pg_net,pgsodium,supabase_vault,pg_cron,pg_search,credcheck,pgaudit,pgauditlogtofile,pg_stat_kcache,pg_wait_sampling,pg_qualstats,pglogical,pg_hint_plan"
+
+ARG USE_CHINA_MIRROR=false
+RUN if [ "$USE_CHINA_MIRROR" = "true" ]; then \
+        sed -i 's/deb.debian.org/mirrors.ustc.edu.cn/g' /etc/apt/sources.list.d/debian.sources; \
+    fi
+
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends \
+        ca-certificates \
+        libaio1 \
+        libboost-date-time1.74.0 \
+        libboost-filesystem1.74.0 \
+        libboost-regex1.74.0 \
+        libboost-system1.74.0 \
+        libboost-thread1.74.0 \
+        libcurl4 \
+        libedit2 \
+        libevent-2.1-7 \
+        libgdal32 \
+        libgeos-c1v5 \
+        libgssapi-krb5-2 \
+        libicu72 \
+        libjson-c5 \
+        libkrb5-3 \
+        libldap-2.5-0 \
+        liblz4-1 \
+        libnsl2 \
+        libossp-uuid16 \
+        libpam0g \
+        libpcre2-8-0 \
+        libproj25 \
+        libprotobuf-c1 \
+        libreadline8 \
+        libsasl2-2 \
+        libselinux1 \
+        libsnappy1v5 \
+        libsodium23 \
+        libssl3 \
+        libstdc++6 \
+        libuuid1 \
+        libxml2 \
+        libxslt1.1 \
+        libzstd1 \
+        openssl \
+        perl \
+        python3 \
+        python3-psycopg2 \
+        tcl \
+        tzdata; \
+    rm -rf /var/lib/apt/lists/*
+
+ENV PGDATA=/var/local/ivorysql/ivorysql-5/data \
+    PATH=/var/local/ivorysql/ivorysql-5/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    LD_LIBRARY_PATH=/opt/ivorysql/ext-libs:/opt/ivorysql/oracle \
+    PROJ_DATA=/opt/ivorysql/ext-share/proj \
+    PROJ_LIB=/opt/ivorysql/ext-share/proj \
+    GDAL_DATA=/opt/ivorysql/ext-share/gdal
+
+RUN mkdir -p "$PGDATA" \
+    && chown -R ivorysql:ivorysql "$PGDATA" \
+    && chmod 1777 "$PGDATA"
+RUN mkdir -p /var/run/postgresql \
+    && chown -R ivorysql:ivorysql /var/run/postgresql \
+    && chmod 3777 /var/run/postgresql
+
+VOLUME ["/var/local/ivorysql/ivorysql-5/data", "/var/local/ivorysql/data"]
+
+COPY 5/bookworm/docker-entrypoint.sh 5/bookworm/docker-ensure-initdb.sh /usr/local/bin/
+RUN ln -sT docker-ensure-initdb.sh /usr/local/bin/docker-enforce-initdb.sh \
+    && chmod +x /usr/local/bin/docker-entrypoint.sh /usr/local/bin/docker-ensure-initdb.sh
+
+ENTRYPOINT ["docker-entrypoint.sh"]
+
+STOPSIGNAL SIGINT
+
+EXPOSE 5432 5866 1521
+
+CMD ["postgres"]
