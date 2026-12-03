@@ -66,6 +66,17 @@ ICU 72.
 | `pglogical` | `github.com/2ndQuadrant/pglogical` | `REL2_4_8` | 2.4.8 | 2.4.8 |
 | `pg_cron` | `github.com/citusdata/pg_cron` | `v1.6.8` | 1.6.8 | 1.6 |
 | `pg_partman` | `github.com/pgpartman/pg_partman` | `v5.5.1` | 5.5.1 | 5.5.1 |
+
+The components below are built by `build-extras.sh` in a separate image layer
+so the cached extension phases above are not invalidated when this list
+grows. Version pins live at the top of `build-extras.sh`.
+
+| Extension | Source | Source tag | Source version | Extension version |
+| --- | --- | --- | --- | --- |
+| `groonga` (library) | `github.com/groonga/groonga` | `v16.1.5` | 16.1.5 | n/a (pgroonga dependency) |
+| `pgroonga` | `github.com/pgroonga/pgroonga` | `4.1.0` | 4.1.0 | 4.1.0 |
+| `vectorscale` (pgvectorscale) | `github.com/timescale/pgvectorscale` | `0.9.1` | 0.9.1 | 0.9.1 |
+| `pgbackrest` (binary) | `github.com/pgbackrest/pgbackrest` | `release/2.60.1` | 2.60.1 | n/a (backup tool in `bin/`) |
 | `pgaudit` | `github.com/pgaudit/pgaudit` | `18.1` | 18.1 | 18.1 |
 | `pgauditlogtofile` | `github.com/fmbiete/pgauditlogtofile` | `v1.8.7` | 1.8.7 | 1.8 |
 | `credcheck` | `github.com/HexaCluster/credcheck` | `v6.0` | 6.0 | 6.0.0 |

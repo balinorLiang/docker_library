@@ -133,9 +133,11 @@ build_pgrx() {
 	mkdir -p "$pgrx_home"
 	(
 		export PGRX_HOME="$pgrx_home"
-		"$pgrx_root/bin/cargo-pgrx" init --pg18 "$PG_CONFIG"
+		# cargo-pgrx 0.19 parses itself as `cargo pgrx <subcommand>`, so the
+		# `pgrx` token is required even when the binary is invoked directly.
+		"$pgrx_root/bin/cargo-pgrx" pgrx init --pg18 "$PG_CONFIG"
 		cd "$dir"
-		"$pgrx_root/bin/cargo-pgrx" install \
+		"$pgrx_root/bin/cargo-pgrx" pgrx install \
 			--release \
 			--no-default-features \
 			--features "$features" \
@@ -196,6 +198,22 @@ build_timescaledb() {
 	log "Building TimescaleDB $TIMESCALEDB_VERSION"
 	clone_ref timescaledb https://github.com/timescale/timescaledb.git "$TIMESCALEDB_VERSION"
 	pushd "$SRC/timescaledb" >/dev/null
+	# IvorySQL exports ExecDeletePrologue/ExecUpdateAct/... from
+	# executor/nodeModifyTable.h (upstream PostgreSQL keeps them static).
+	# TimescaleDB carries static copies of the same functions in
+	# modify_hypertable_exec.c, which then clash with the IvorySQL
+	# declarations at compile time. Rename the local static copies; they are
+	# only referenced inside that single file.
+	sed -i \
+		-e 's/\bExecDeletePrologue\b/TsdbExecDeletePrologue/g' \
+		-e 's/\bExecDeleteAct\b/TsdbExecDeleteAct/g' \
+		-e 's/\bExecDeleteEpilogue\b/TsdbExecDeleteEpilogue/g' \
+		-e 's/\bExecUpdatePrologue\b/TsdbExecUpdatePrologue/g' \
+		-e 's/\bExecUpdateAct\b/TsdbExecUpdateAct/g' \
+		-e 's/\bExecUpdatePrepareSlot\b/TsdbExecUpdatePrepareSlot/g' \
+		-e 's/\bExecUpdateEpilogue\b/TsdbExecUpdateEpilogue/g' \
+		-e 's/\bExecMergeMatched\b/TsdbExecMergeMatched/g' \
+		src/nodes/modify_hypertable_exec.c
 	./bootstrap \
 		-DCMAKE_BUILD_TYPE=Release \
 		-DPG_CONFIG="$PG_CONFIG" \
@@ -245,6 +263,7 @@ command -v cmake >/dev/null 2>&1 || die "cmake is required"
 mkdir -p "$SRC"
 log "Building extensions for $("$PG_CONFIG" --version) into $PG_PREFIX"
 
+phase_core() {
 # Supabase/HighgoBase core extensions.
 clone_ref pg_net https://github.com/supabase/pg_net.git "v$PG_NET_VERSION"
 build_pgxs pg_net "$SRC/pg_net" EXTVERSION="$PG_NET_VERSION"
@@ -341,7 +360,9 @@ build_pointcloud
 build_timescaledb
 build_age
 build_oracle_fdw
+}
 
+phase_rust_core() {
 # Rust/pgrx extensions.
 clone_ref pg_graphql https://github.com/supabase/pg_graphql.git "v$PG_GRAPHQL_VERSION"
 build_pgrx pg_graphql "$SRC/pg_graphql" "$PGRX_019_VERSION" pg18
@@ -352,11 +373,44 @@ build_pgrx pg_jsonschema "$SRC/pg_jsonschema" "$PGRX_016_VERSION" pg18
 clone_ref wrappers https://github.com/supabase/wrappers.git "v$WRAPPERS_VERSION"
 build_pgrx wrappers "$SRC/wrappers/wrappers" "$PGRX_019_VERSION" pg18,all_fdws
 
+}
+
+phase_rust_search() {
 clone_ref pg_search https://github.com/paradedb/paradedb.git "v$PG_SEARCH_VERSION"
+# IvorySQL extends FuncExpr with Oracle-compatibility fields (function_from,
+# parent_func, function_name, ref_pkgtype, pkgoid). pg_search builds FuncExpr
+# literals that list every upstream PostgreSQL 18 field, so the literals no
+# longer compile against the IvorySQL headers. Add the IvorySQL-only fields
+# with the same defaults makeFuncExpr() uses (FUNC_FROM_PG_PROC = 's').
+python3 - "$SRC/pg_search/pg_search/src" <<'PYEOF'
+import pathlib
+import re
+import sys
+
+root = pathlib.Path(sys.argv[1])
+fields = (
+    "function_from: b's' as _, "
+    "parent_func: std::ptr::null_mut(), "
+    "function_name: std::ptr::null_mut(), "
+    "ref_pkgtype: false, "
+    "pkgoid: pg_sys::Oid::INVALID,"
+)
+pattern = re.compile(r"(?m)^([ \t]*)pg_sys::FuncExpr \{$")
+patched = 0
+for path in root.rglob("*.rs"):
+    text = path.read_text()
+    new = pattern.sub(lambda m: m.group(0) + "\n" + m.group(1) + "    " + fields, text)
+    if new != text:
+        path.write_text(new)
+        patched += 1
+print(f"patched FuncExpr literals in {patched} file(s)")
+PYEOF
 build_pgrx pg_search "$SRC/pg_search/pg_search" "$PGRX_016_VERSION" pg18
 
 build_pgagent
+}
 
+phase_verify() {
 # Verify the source-built extension versions.
 check_control pg_net "$PG_NET_VERSION"
 check_control pgsodium "$PGSODIUM_EXT_VERSION"
@@ -418,3 +472,19 @@ fi
 log "All source-built extensions are installed"
 
 rm -rf "$SRC"
+}
+
+PHASE="${1:-all}"
+case "$PHASE" in
+	core) phase_core ;;
+	rust-core) phase_rust_core ;;
+	rust-search) phase_rust_search ;;
+	verify) phase_verify ;;
+	all)
+		phase_core
+		phase_rust_core
+		phase_rust_search
+		phase_verify
+		;;
+	*) die "unknown phase: $PHASE (expected core|rust-core|rust-search|verify|all)" ;;
+esac

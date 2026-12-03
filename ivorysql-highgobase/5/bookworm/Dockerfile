@@ -53,6 +53,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
         libgdal-dev \
         libgeos-dev \
         libgeotiff-dev \
+        libhealpix-cxx-dev \
         libicu-dev \
         libjson-c-dev \
         libkrb5-dev \
@@ -198,11 +199,58 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
 
 COPY build-extensions.sh extensions.env /usr/local/bin/
 RUN chmod +x /usr/local/bin/build-extensions.sh
-
+# Run the extension build in phases so a late failure does not discard the
+# completed earlier phases from the Docker layer cache.
+RUN /usr/local/bin/build-extensions.sh core
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,target=/usr/local/cargo/git,sharing=locked \
     --mount=type=cache,target=/opt/ivorysql-cargo-target,sharing=locked \
-    /usr/local/bin/build-extensions.sh
+    /usr/local/bin/build-extensions.sh rust-core
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,target=/usr/local/cargo/git,sharing=locked \
+    --mount=type=cache,target=/opt/ivorysql-cargo-target,sharing=locked \
+    /usr/local/bin/build-extensions.sh rust-search
+# pgauditlogtofile's Makefile appends -lz/-llz4/-lzstd to PG_CFLAGS, which
+# never reaches the shared-library link line. PGDG servers export those
+# symbols because they are configured --with-lz4/--with-zstd; the IvorySQL
+# server is not, so the module would fail to load with undefined
+# LZ4F_*/ZSTD_*/deflate symbols. Relink the module with the libraries
+# explicitly. This lives outside build-extensions.sh so the expensive
+# extension phases above stay cached.
+RUN set -eux; \
+    src=/usr/src/ivory-ext/pgauditlogtofile; \
+    rm -rf "$src"; \
+    git -c advice.detachedHead=false clone --depth 1 \
+        --branch "v$(sed -n 's/^PGAUDITLOGTOFILE_SOURCE_VERSION=//p' /usr/local/bin/extensions.env)" \
+        https://github.com/fmbiete/pgauditlogtofile.git "$src"; \
+    make -C "$src" -j"${BUILD_JOBS:-2}" PG_CONFIG="$PG_PREFIX/bin/pg_config" USE_PGXS=1 \
+        SHLIB_LINK="-lz -llz4 -lzstd"; \
+    make -C "$src" install PG_CONFIG="$PG_PREFIX/bin/pg_config" USE_PGXS=1 \
+        SHLIB_LINK="-lz -llz4 -lzstd"; \
+    rm -rf "$src"
+RUN /usr/local/bin/build-extensions.sh verify
+
+# Extra components: Groonga+pgroonga, pgvectorscale and pgBackRest. Kept in a
+# separate script and layer so the cached extension phases above stay valid.
+COPY build-extras.sh /usr/local/bin/
+RUN chmod +x /usr/local/bin/build-extras.sh
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    set -eux; \
+    rm -f /etc/apt/apt.conf.d/docker-clean; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends \
+        libbz2-dev \
+        libmsgpack-dev \
+        libssh2-1-dev \
+        libunistring-dev \
+        libxxhash-dev \
+        meson
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,target=/usr/local/cargo/git,sharing=locked \
+    --mount=type=cache,target=/opt/ivorysql-cargo-target,sharing=locked \
+    CARGO_TARGET_DIR=/opt/ivorysql-cargo-target \
+    /usr/local/bin/build-extras.sh
 
 # pgsodium and supabase_vault are preloaded and, by default, look for a key
 # script at $SHAREDIR/extension/pgsodium_getkey. Install one so a bare
@@ -349,10 +397,13 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
         libxslt1.1 \
         libzstd1 \
         openssl \
+        openssh-client \
+        openssh-server \
         perl \
         python3 \
         python3-psycopg2 \
         tcl \
+        tcl-dev \
         tzdata
 
 ENV PGDATA=/var/local/ivorysql/ivorysql-5/data \
