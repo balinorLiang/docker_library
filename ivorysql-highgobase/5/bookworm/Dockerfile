@@ -15,12 +15,19 @@ ARG RUST_VERSION=1.97.1
 ARG RUSTUP_DIST_SERVER=https://static.rust-lang.org
 ARG RUSTUP_UPDATE_ROOT=https://static.rust-lang.org/rustup
 ARG INSTALL_ORACLE_CLIENT=true
+# build.sh passes these from extensions.env; keep the defaults in sync for
+# direct docker build users.
+ARG PGRX_019_VERSION=0.19.2
+ARG PGRX_016_VERSION=0.16.1
 
 RUN if [ "$USE_CHINA_MIRROR" = "true" ]; then \
         sed -i 's/deb.debian.org/mirrors.ustc.edu.cn/g' /etc/apt/sources.list.d/debian.sources; \
     fi
 
-RUN set -eux; \
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    set -eux; \
+    rm -f /etc/apt/apt.conf.d/docker-clean; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
         autoconf \
@@ -91,8 +98,7 @@ RUN set -eux; \
         uuid-dev \
         wget \
         xz-utils \
-        zlib1g-dev; \
-    rm -rf /var/lib/apt/lists/*
+        zlib1g-dev
 
 ENV RUSTUP_HOME=/usr/local/rustup \
     CARGO_HOME=/usr/local/cargo \
@@ -100,7 +106,8 @@ ENV RUSTUP_HOME=/usr/local/rustup \
     RUSTUP_UPDATE_ROOT=$RUSTUP_UPDATE_ROOT \
     PATH=/usr/local/cargo/bin:$PATH
 
-RUN set -eux; \
+RUN --mount=type=cache,target=/usr/local/rustup/downloads,sharing=locked \
+    set -eux; \
     curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
         | sh -s -- -y --profile minimal --default-toolchain "$RUST_VERSION"; \
     rustc --version; \
@@ -175,9 +182,27 @@ RUN set -eux; \
     fi; \
     rm -rf /tmp/oracle-client
 
+# Install cargo-pgrx separately from the extension build so extension pin or
+# script changes do not force cargo-pgrx to be recompiled.
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,target=/usr/local/cargo/git,sharing=locked \
+    --mount=type=cache,target=/opt/ivorysql-cargo-target,sharing=locked \
+    set -eux; \
+    export CARGO_TARGET_DIR=/opt/ivorysql-cargo-target; \
+    for pgrx in "$PGRX_019_VERSION" "$PGRX_016_VERSION"; do \
+        root="/opt/cargo-pgrx/$pgrx"; \
+        if [ ! -x "$root/bin/cargo-pgrx" ]; then \
+            cargo install cargo-pgrx --version "$pgrx" --locked --root "$root"; \
+        fi; \
+    done
+
 COPY build-extensions.sh extensions.env /usr/local/bin/
 RUN chmod +x /usr/local/bin/build-extensions.sh
-RUN /usr/local/bin/build-extensions.sh
+
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,target=/usr/local/cargo/git,sharing=locked \
+    --mount=type=cache,target=/opt/ivorysql-cargo-target,sharing=locked \
+    /usr/local/bin/build-extensions.sh
 
 # pgsodium and supabase_vault are preloaded and, by default, look for a key
 # script at $SHAREDIR/extension/pgsodium_getkey. Install one so a bare
@@ -283,7 +308,9 @@ RUN if [ "$USE_CHINA_MIRROR" = "true" ]; then \
         sed -i 's/deb.debian.org/mirrors.ustc.edu.cn/g' /etc/apt/sources.list.d/debian.sources; \
     fi
 
-RUN set -eux; \
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
         ca-certificates \
@@ -326,8 +353,7 @@ RUN set -eux; \
         python3 \
         python3-psycopg2 \
         tcl \
-        tzdata; \
-    rm -rf /var/lib/apt/lists/*
+        tzdata
 
 ENV PGDATA=/var/local/ivorysql/ivorysql-5/data \
     PATH=/var/local/ivorysql/ivorysql-5/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \

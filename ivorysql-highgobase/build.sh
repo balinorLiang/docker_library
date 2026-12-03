@@ -12,8 +12,8 @@ VARIANT="${VARIANT:-bookworm}"
 TAG="${TAG:-$IVORYSQL_VERSION}"
 USE_CHINA_MIRROR="${USE_CHINA_MIRROR:-false}"
 INSTALL_ORACLE_CLIENT="${INSTALL_ORACLE_CLIENT:-true}"
-BUILD_JOBS="${BUILD_JOBS:-2}"
-CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-$BUILD_JOBS}"
+BUILD_JOBS="${BUILD_JOBS:-auto}"
+CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-auto}"
 RUST_VERSION="${RUST_VERSION:-1.97.1}"
 RUSTUP_DIST_SERVER="${RUSTUP_DIST_SERVER:-https://static.rust-lang.org}"
 RUSTUP_UPDATE_ROOT="${RUSTUP_UPDATE_ROOT:-https://static.rust-lang.org/rustup}"
@@ -41,8 +41,8 @@ Environment:
   IVORYSQL_VERSION         Default IvorySQL version: 5.6
   USE_CHINA_MIRROR         true to use the USTC Debian mirror
   INSTALL_ORACLE_CLIENT    false to skip Oracle Instant Client and oracle_fdw
-  BUILD_JOBS               Parallel C/C++ make jobs (default: 2)
-  CARGO_BUILD_JOBS         Parallel cargo jobs (default: BUILD_JOBS)
+  BUILD_JOBS               Parallel C/C++ make jobs (auto or integer; default: auto)
+  CARGO_BUILD_JOBS         Parallel cargo jobs (auto or integer; default: auto)
   RUST_VERSION             Rust toolchain version (default: 1.97.1)
   RUSTUP_DIST_SERVER       Optional rustup distribution mirror
   RUSTUP_UPDATE_ROOT       Optional rustup updater mirror
@@ -107,6 +107,74 @@ command -v docker >/dev/null 2>&1 || {
 	exit 1
 }
 
+# Cache mounts in the Dockerfile require BuildKit.
+export DOCKER_BUILDKIT=1
+
+# Pick conservative but useful parallelism from the Docker daemon's actual
+# CPU and memory limits. Explicit BUILD_JOBS/CARGO_BUILD_JOBS values still win.
+resolve_auto_jobs() {
+	local info ncpu mem_bytes mem_mb build_jobs cargo_jobs
+
+	info="$(docker info --format '{{.NCPU}} {{.MemTotal}}' 2>/dev/null || true)"
+	read -r ncpu mem_bytes <<< "${info:-}"
+	[[ "${ncpu:-}" =~ ^[1-9][0-9]*$ ]] || ncpu=2
+	[[ "${mem_bytes:-}" =~ ^[0-9]+$ ]] || mem_bytes=0
+
+	if [[ "$mem_bytes" -gt 0 ]]; then
+		mem_mb=$((mem_bytes / 1024 / 1024))
+		if [[ "$mem_mb" -gt 2048 ]]; then
+			# Reserve 2 GiB for the OS/cache, then budget 1.5 GiB per C/C++
+			# job and 3 GiB per Rust/Cargo job.
+			build_jobs=$(((mem_mb - 2048) / 1536))
+			cargo_jobs=$(((mem_mb - 2048) / 3072))
+		else
+			build_jobs=1
+			cargo_jobs=1
+		fi
+	else
+		# If MemTotal is unavailable, keep the old conservative defaults.
+		build_jobs=2
+		cargo_jobs=2
+	fi
+
+	[[ "$build_jobs" -ge 1 ]] || build_jobs=1
+	[[ "$cargo_jobs" -ge 1 ]] || cargo_jobs=1
+	[[ "$build_jobs" -le "$ncpu" ]] || build_jobs="$ncpu"
+	[[ "$cargo_jobs" -le "$ncpu" ]] || cargo_jobs="$ncpu"
+	[[ "$build_jobs" -le 16 ]] || build_jobs=16
+	[[ "$cargo_jobs" -le 8 ]] || cargo_jobs=8
+
+	printf '%s %s\n' "$build_jobs" "$cargo_jobs"
+}
+
+if [[ "$BUILD_JOBS" == "auto" || "$CARGO_BUILD_JOBS" == "auto" ]]; then
+	read -r auto_build_jobs auto_cargo_jobs <<< "$(resolve_auto_jobs)"
+	[[ "$BUILD_JOBS" == "auto" ]] && BUILD_JOBS="$auto_build_jobs"
+	[[ "$CARGO_BUILD_JOBS" == "auto" ]] && CARGO_BUILD_JOBS="$auto_cargo_jobs"
+fi
+if [[ ! "$BUILD_JOBS" =~ ^[1-9][0-9]*$ ]]; then
+	echo "ERROR: BUILD_JOBS must be 'auto' or a positive integer." >&2
+	exit 2
+fi
+if [[ ! "$CARGO_BUILD_JOBS" =~ ^[1-9][0-9]*$ ]]; then
+	echo "ERROR: CARGO_BUILD_JOBS must be 'auto' or a positive integer." >&2
+	exit 2
+fi
+
+read_extensions_value() {
+	local name="$1"
+	sed -n "s/^${name}=//p" "$ROOT_DIR/extensions.env" | tr -d '\r' | tail -n 1
+}
+
+PGRX_019_VERSION="${PGRX_019_VERSION:-$(read_extensions_value PGRX_019_VERSION)}"
+PGRX_016_VERSION="${PGRX_016_VERSION:-$(read_extensions_value PGRX_016_VERSION)}"
+if [[ -z "$PGRX_019_VERSION" || -z "$PGRX_016_VERSION" ]]; then
+	echo "ERROR: pgrx versions are missing from extensions.env" >&2
+	exit 2
+fi
+
+echo "==> Build parallelism: BUILD_JOBS=$BUILD_JOBS CARGO_BUILD_JOBS=$CARGO_BUILD_JOBS"
+
 args=(
 	build
 	-f "$DOCKERFILE"
@@ -115,6 +183,8 @@ args=(
 	--build-arg "INSTALL_ORACLE_CLIENT=$INSTALL_ORACLE_CLIENT"
 	--build-arg "BUILD_JOBS=$BUILD_JOBS"
 	--build-arg "CARGO_BUILD_JOBS=$CARGO_BUILD_JOBS"
+	--build-arg "PGRX_019_VERSION=$PGRX_019_VERSION"
+	--build-arg "PGRX_016_VERSION=$PGRX_016_VERSION"
 	--build-arg "RUST_VERSION=$RUST_VERSION"
 	--build-arg "RUSTUP_DIST_SERVER=$RUSTUP_DIST_SERVER"
 	--build-arg "RUSTUP_UPDATE_ROOT=$RUSTUP_UPDATE_ROOT"

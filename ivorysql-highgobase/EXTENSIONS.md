@@ -7,6 +7,13 @@ tag or commit in `extensions.env` by `build-extensions.sh`.
 The image runs IvorySQL 5.6, which is based on PostgreSQL 18.6. IvorySQL's
 bundled `contrib` modules are built from the same IvorySQL source tree.
 
+Build parallelism is selected automatically by `build.sh`, and the Dockerfile
+uses BuildKit cache mounts for APT, rustup and Cargo artifacts. See
+[BUILD.zh-CN.md](BUILD.zh-CN.md) for the complete pipeline, [README.md](README.md)
+or [README.zh-CN.md](README.zh-CN.md) for image usage, and
+[SUPABASE-EXTENSIONS.zh-CN.md](SUPABASE-EXTENSIONS.zh-CN.md) for Supabase
+extension coverage.
+
 ## Supabase and HighgoBase core extensions
 
 | Extension | Source repository | Source pin | Source release | Extension version |

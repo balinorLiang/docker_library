@@ -11,6 +11,8 @@ This variant is intentionally limited to:
 - Standalone deployment (no cluster or Kubernetes variant)
 - Source-built third-party extensions only
 
+Chinese documentation: [README.zh-CN.md](README.zh-CN.md).
+
 ## Build
 
 ```bash
@@ -28,8 +30,16 @@ ivorysql-highgobase:latest
 
 The first build compiles IvorySQL, PostgreSQL contrib, the source-backed
 extension set, Rust/pgrx extensions, PostGIS, pgRouting, TimescaleDB, AGE and
-pgAgent. It is network-intensive and can take a long time. Both C/C++ and Cargo
-parallelism default to 2 jobs to avoid exhausting memory on a small builder.
+pgAgent. It is network-intensive and can take a long time. BuildKit cache
+mounts are used for APT, rustup and Cargo artifacts. C/C++ and Cargo
+parallelism default to an automatically selected value based on the Docker
+daemon's CPU and memory limits; override them on constrained or larger
+builders.
+
+For the complete layer-by-layer build pipeline, automatic parallelism rules,
+BuildKit cache mounts, direct `docker build` commands and troubleshooting, see
+[BUILD.zh-CN.md](BUILD.zh-CN.md). Supabase extension coverage is documented in
+[SUPABASE-EXTENSIONS.zh-CN.md](SUPABASE-EXTENSIONS.zh-CN.md).
 
 Useful build options:
 
@@ -40,7 +50,7 @@ USE_CHINA_MIRROR=true bash build.sh
 # Skip Oracle Instant Client and therefore oracle_fdw.
 INSTALL_ORACLE_CLIENT=false bash build.sh
 
-# Raise parallelism on a larger builder.
+# Override the automatically selected parallelism.
 BUILD_JOBS=8 CARGO_BUILD_JOBS=4 bash build.sh
 
 # Build for a specific platform and save a deployable image tar.
@@ -60,7 +70,7 @@ install `postgresql-18-*` PGDG packages, Supabase `.deb` files or ParadeDB
 `.deb` files.
 
 - Machine-readable pins: `extensions.env`
-- Human-readable version table: `EXTENSIONS.md`
+- Human-readable version table: [EXTENSIONS.md](EXTENSIONS.md)
 - Build implementation: `build-extensions.sh`
 
 Notable source pins include PostGIS 3.7.0, pgRouting 4.0.2, TimescaleDB 2.32.0,

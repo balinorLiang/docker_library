@@ -45,6 +45,7 @@ PG_BINDIR="$("$PG_CONFIG" --bindir)"
 PG_SHAREDIR="$("$PG_CONFIG" --sharedir)"
 BUILD_JOBS="${BUILD_JOBS:-2}"
 CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-$BUILD_JOBS}"
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-/opt/ivorysql-cargo-target}"
 ORACLE_HOME="${ORACLE_HOME:-/opt/ivorysql/oracle}"
 
 export PATH="$SRC:$PG_BINDIR:$PATH"
@@ -53,6 +54,7 @@ export LD_LIBRARY_PATH="$ORACLE_HOME:${LD_LIBRARY_PATH:-}"
 export CARGO_BUILD_JOBS
 export CARGO_NET_GIT_FETCH_WITH_CLI="${CARGO_NET_GIT_FETCH_WITH_CLI:-true}"
 export PGDIR="$PG_PREFIX"
+mkdir -p "$CARGO_TARGET_DIR"
 
 log() {
 	printf '\n==> %s\n' "$*"
