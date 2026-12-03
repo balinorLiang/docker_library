@@ -98,7 +98,8 @@ HighgoBase:
   `pg_jsonschema`, `wrappers`, `index_advisor`, `pgjwt`
 - Queue and scheduling: `pgmq`, `pg_cron`, `pg_partman`; `pgagent` binary and
   SQL extension
-- Search and vectors: `pg_search`, `vector`, `pg_trgm`, `rum`
+- Search and vectors: `pg_search`, `vector`, `vectorscale` (pgvectorscale
+  DiskANN), `pgroonga` (multilingual full-text search), `pg_trgm`, `rum`
 - Spatial and analytics: `postgis`, `address_standardizer`,
   `address_standardizer_data_us`, `postgis_raster`, `postgis_topology`,
   `postgis_sfcgal`, `postgis_tiger_geocoder`, `pgrouting`, `timescaledb`,
@@ -109,6 +110,11 @@ HighgoBase:
   `pg_stat_kcache`, `pg_wait_sampling`, `pg_qualstats`, `pg_track_settings`,
   `pglogical`, `pg_repack`, `hypopg`, `plpgsql_check`, `pgtap`, `oracle_fdw`,
   `http`, plus the `wal2json` logical decoding output plugin
+
+The image also ships operational tooling: `pgbackrest` (built from source
+against the IvorySQL libpq; the Debian package is too old for PostgreSQL 18),
+`sshd`/`ssh` (openssh-server/openssh-client) and the Tcl runtime plus
+`tcl-dev` headers.
 
 Extensions that do not have a working PostgreSQL 18 build or are HGDB-only
 remain hidden by the Studio extension list in HighgoBase.

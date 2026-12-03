@@ -210,6 +210,7 @@ RUN chmod +x /usr/local/bin/build-extras.sh
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
+        libbz2-dev \
         libmsgpack-dev \
         libssh2-1-dev \
         libunistring-dev \
