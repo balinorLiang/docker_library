@@ -1,8 +1,10 @@
 # Source-built extension versions
 
 `ivorysql-highgobase` does not install PGDG, ParadeDB or Supabase binary
-packages. Every third-party extension below is compiled from the pinned source
-tag or commit in `extensions.env` by `build-extensions.sh`.
+packages. Every third-party extension is compiled from source. Core extensions
+use the pinned tags or commits in `extensions.env` and are built by
+`build-extensions.sh`. The extra components use the pins at the top of
+`build-extras.sh` and are built in a separate layer.
 
 The image runs IvorySQL 5.6, which is based on PostgreSQL 18.6. IvorySQL's
 bundled `contrib` modules are built from the same IvorySQL source tree.
@@ -30,8 +32,9 @@ extension coverage.
 | `pg_search` | `github.com/paradedb/paradedb` | `v0.21.4` | 0.21.4 | 0.21.4 |
 
 The Rust/pgrx extensions are built with their required pgrx versions:
-`pg_graphql` and `wrappers` use pgrx 0.19.2; `pg_jsonschema` and `pg_search`
-use pgrx 0.16.1. They are built against the image's own IvorySQL `pg_config`.
+`pg_graphql` and `wrappers` use pgrx 0.19.2; `pg_jsonschema`, `pg_search` and
+`pgvectorscale` use pgrx 0.16.1. They are built against the image's own
+IvorySQL `pg_config`.
 `wrappers` is compiled with the upstream release feature set
 `pg18,all_fdws` (native and WASM FDWs). `pg_search` uses its upstream default
 feature set (`pg18`); its optional `icu` tokenizer is not enabled because
@@ -55,28 +58,24 @@ ICU 72.
 | `pg_sphere` | `github.com/postgrespro/pgsphere` | `1.5.2` | 1.5.2 | 1.5.2 |
 | `pointcloud` | `github.com/pgpointcloud/pointcloud` | `v1.2.5` | 1.2.5 | 1.2.5 |
 
+## Search, vector and HTTP extensions
+
+| Extension | Source repository | Source pin | Source release | Extension version |
+| --- | --- | --- | --- | --- |
+| `vector` | `github.com/pgvector/pgvector` | `v0.8.7` | 0.8.7 | 0.8.7 |
+| `rum` | `github.com/postgrespro/rum` | `1.3.15` | 1.3.15 | 1.3 |
+| `http` | `github.com/pramsey/pgsql-http` | `v1.7.2` | 1.7.2 | 1.7 |
+
 ## Operations, auditing and planner extensions
 
 | Extension | Source repository | Source pin | Source release | Extension version |
 | --- | --- | --- | --- | --- |
 | `pgtap` | `github.com/theory/pgtap` | `v1.3.4` | 1.3.4 | 1.3.4 |
 | `pg_repack` | `github.com/reorg/pg_repack` | `ver_1.5.3` | 1.5.3 | 1.5.3 |
-| `rum` | `github.com/postgrespro/rum` | `1.3.15` | 1.3.15 | 1.3 |
 | `wal2json` | `github.com/eulerto/wal2json` | `wal2json_2_7` | 2.7 | n/a (logical decoding plugin) |
 | `pglogical` | `github.com/2ndQuadrant/pglogical` | `REL2_4_8` | 2.4.8 | 2.4.8 |
 | `pg_cron` | `github.com/citusdata/pg_cron` | `v1.6.8` | 1.6.8 | 1.6 |
 | `pg_partman` | `github.com/pgpartman/pg_partman` | `v5.5.1` | 5.5.1 | 5.5.1 |
-
-The components below are built by `build-extras.sh` in a separate image layer
-so the cached extension phases above are not invalidated when this list
-grows. Version pins live at the top of `build-extras.sh`.
-
-| Extension | Source | Source tag | Source version | Extension version |
-| --- | --- | --- | --- | --- |
-| `groonga` (library) | `github.com/groonga/groonga` | `v16.1.5` | 16.1.5 | n/a (pgroonga dependency) |
-| `pgroonga` | `github.com/pgroonga/pgroonga` | `4.1.0` | 4.1.0 | 4.1.0 |
-| `vectorscale` (pgvectorscale) | `github.com/timescale/pgvectorscale` | `0.9.1` | 0.9.1 | 0.9.1 |
-| `pgbackrest` (binary) | `github.com/pgbackrest/pgbackrest` | `release/2.60.1` | 2.60.1 | n/a (backup tool in `bin/`) |
 | `pgaudit` | `github.com/pgaudit/pgaudit` | `18.1` | 18.1 | 18.1 |
 | `pgauditlogtofile` | `github.com/fmbiete/pgauditlogtofile` | `v1.8.7` | 1.8.7 | 1.8 |
 | `credcheck` | `github.com/HexaCluster/credcheck` | `v6.0` | 6.0 | 6.0.0 |
@@ -88,13 +87,36 @@ grows. Version pins live at the top of `build-extras.sh`.
 | `hypopg` | `github.com/hypopg/hypopg` | `1.4.5` | 1.4.5 | 1.4.5 |
 | `plpgsql_check` | `github.com/okbob/plpgsql_check` | `v2.10.16` | 2.10.16 | 2.10 |
 | `plprofiler` | `github.com/bigsql/plprofiler` | `REL4_2_5` | 4.2.5 | 4.2 |
-| `vector` | `github.com/pgvector/pgvector` | `v0.8.7` | 0.8.7 | 0.8.7 |
-| `http` | `github.com/pramsey/pgsql-http` | `v1.7.2` | 1.7.2 | 1.7 |
 | `oracle_fdw` | `github.com/laurenz/oracle_fdw` | `ORACLE_FDW_2_9_0` | 2.9.0 | 1.2 |
 | `pgagent` | `github.com/pgadmin-org/pgagent` | `pgagent-4.2.3` | 4.2.3 | 4.2 (binary + SQL extension) |
 
 `oracle_fdw` is built only when Oracle Instant Client is downloaded. Set
 `INSTALL_ORACLE_CLIENT=false` to skip both the client and `oracle_fdw`.
+
+`pgauditlogtofile` is relinked in the Dockerfile with `-lz -llz4 -lzstd`.
+Its Makefile passes those libraries through `PG_CFLAGS`, which does not reach
+the shared-library link line against the IvorySQL server.
+
+## Extra components built by `build-extras.sh`
+
+These components are built in a separate image layer so the cached extension
+phases above stay valid when the list changes. Version pins live at the top of
+`build-extras.sh`.
+
+| Component | Source repository | Source pin | Source release | Extension version |
+| --- | --- | --- | --- | --- |
+| `groonga` (library) | `github.com/groonga/groonga` | `v16.1.5` | 16.1.5 | n/a (pgroonga dependency) |
+| `pgroonga` | `github.com/pgroonga/pgroonga` | `4.1.0` | 4.1.0 | 4.1.0 |
+| `pgroonga_database` | `github.com/pgroonga/pgroonga` | `4.1.0` | 4.1.0 | 4.1.0 |
+| `vectorscale` (pgvectorscale) | `github.com/timescale/pgvectorscale` | `0.9.1` | 0.9.1 | 0.9.1 |
+| `pgbackrest` (binary) | `github.com/pgbackrest/pgbackrest` | `release/2.60.1` | 2.60.1 | n/a (backup tool in `bin/`) |
+
+`pgroonga` 4.1.0 builds and installs both `pgroonga.control` and
+`pgroonga_database.control`; both expose extension version 4.1.0. Groonga is
+built first because PGroonga 4.x requires a newer Groonga than the Debian
+bookworm package. `vectorscale` is built with pgrx 0.16.1 and the
+`pg18,build_parallel` feature set. The build verifies the pgBackRest binary
+version directly because it is not a PostgreSQL extension.
 
 ## Source release versus extension version
 
@@ -111,10 +133,10 @@ Both values are listed above so the installed extension can be matched against
 `EXTVERSION` to 0.20.4. The build forces `EXTVERSION=0.20.5`, so the control
 file and SQL script are generated as 0.20.5.
 
-The pgrx-based extensions (`pg_graphql`, `pg_jsonschema`, `wrappers` and
-`pg_search`) use `@CARGO_VERSION@` in their upstream control templates. The
-installed version is therefore the crate version from each Cargo.toml, which
-matches the source tag listed above.
+The pgrx-based extensions (`pg_graphql`, `pg_jsonschema`, `wrappers`,
+`pg_search` and `pgvectorscale`) use `@CARGO_VERSION@` in their upstream
+control templates. The installed version is therefore the crate version from
+each Cargo.toml, which matches the source tag listed above.
 
 `wal2json` does not ship a PostgreSQL extension control file; it is loaded
 through `wal_level=logical` as a logical decoding output plugin. `pgagent` is

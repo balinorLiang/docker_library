@@ -24,7 +24,7 @@ ivorysql-highgobase:5.6-bookworm
 ivorysql-highgobase:latest
 ```
 
-首次构建会编译 IvorySQL、PostgreSQL contrib、基于源码的扩展集、Rust/pgrx 扩展、PostGIS、pgRouting、TimescaleDB、AGE 和 pgAgent。该过程网络开销大，耗时可能很长。构建使用 BuildKit 缓存 APT、rustup 和 Cargo 产物。C/C++ 与 Cargo 的并行度默认根据 Docker 守护进程的 CPU 和内存自动选择，也可以在受限或更大的构建机上显式覆盖。
+首次构建会编译 IvorySQL、PostgreSQL contrib、基于源码的扩展集、Rust/pgrx 扩展、PostGIS、pgRouting、TimescaleDB、AGE、pgAgent，以及 `build-extras.sh` 中的 Groonga、pgroonga、pgvectorscale 和 pgBackRest。该过程网络开销大，耗时可能很长。构建使用 BuildKit 缓存 APT、rustup 和 Cargo 产物。C/C++ 与 Cargo 的并行度默认根据 Docker 守护进程的 CPU 和内存自动选择，也可以在受限或更大的构建机上显式覆盖。
 
 完整的逐层构建流程、BuildKit 缓存和并行度说明见 [BUILD.zh-CN.md](BUILD.zh-CN.md)。英文说明见 [README.md](README.md)。
 
@@ -50,13 +50,13 @@ bash build.sh --platform linux/amd64 --save ../../higobase/standalone-deploy-she
 
 所有第三方扩展均从源码编译。构建过程不会安装 `postgresql-18-*` PGDG 包、Supabase `.deb` 文件或 ParadeDB `.deb` 文件。
 
-- 机器可读的固定版本：`extensions.env`
+- 机器可读的固定版本：`extensions.env`；附加组件固定版本位于 `build-extras.sh` 顶部
 - 便于阅读的版本表：[EXTENSIONS.md](EXTENSIONS.md)
-- 构建实现：`build-extensions.sh`
+- 构建实现：`build-extensions.sh`（核心扩展）与 `build-extras.sh`（Groonga、pgroonga、pgvectorscale、pgBackRest）
 
 Supabase 扩展清单的逐项覆盖情况与版本对照见 [SUPABASE-EXTENSIONS.zh-CN.md](SUPABASE-EXTENSIONS.zh-CN.md)。
 
-主要源码版本固定包括 PostGIS 3.7.0、pgRouting 4.0.2、TimescaleDB 2.32.0、Apache AGE 1.8.0-rc0（`PG18` 分支标签）、pg_search 0.21.4、pg_graphql 1.6.3、wrappers 0.6.4、pgmq 1.13.2 和 pg_cron 1.6.8（扩展版本 1.6）。`EXTENSIONS.md` 列出了每个插件的源码发布版本和安装后的 PostgreSQL 扩展版本。
+主要源码版本固定包括 PostGIS 3.7.0、pgRouting 4.0.2、TimescaleDB 2.32.0、Apache AGE 1.8.0-rc0（`PG18` 分支标签）、pg_search 0.21.4、pg_graphql 1.6.3、wrappers 0.6.4、pgmq 1.13.2 和 pg_cron 1.6.8（扩展版本 1.6）；附加组件包括 Groonga 16.1.5、PGroonga 4.1.0、pgvectorscale 0.9.1 和 pgBackRest 2.60.1。`EXTENSIONS.md` 列出了每个插件的源码发布版本和安装后的 PostgreSQL 扩展版本。
 
 Rust 扩展使用与上游发布产物相同的特性：`wrappers` 使用 `all_fdws` 构建（原生和 WASM FDW）；`pg_search` 保留上游默认特性集，因此不构建可选的 ICU 分词器。
 
@@ -79,10 +79,12 @@ docker save ivorysql-highgobase:5.6 -o images/ivorysql-highgobase-5.6.tar
 
 - Supabase：`pg_graphql`、`pg_net`、`pgsodium`、`supabase_vault`、`pg_jsonschema`、`wrappers`、`index_advisor`、`pgjwt`
 - 队列与调度：`pgmq`、`pg_cron`、`pg_partman`；`pgagent` 二进制及 SQL 扩展
-- 搜索与向量：`pg_search`、`vector`、`pg_trgm`、`rum`
+- 搜索与向量：`pg_search`、`vector`、`vectorscale`（pgvectorscale DiskANN）、`pgroonga`、`pgroonga_database`、`pg_trgm`、`rum`
 - 空间与分析：`postgis`、`address_standardizer`、`address_standardizer_data_us`、`postgis_raster`、`postgis_topology`、`postgis_sfcgal`、`postgis_tiger_geocoder`、`pgrouting`、`timescaledb`、`age`、`pg_sphere`、`pointcloud`
 - 语言运行时：`plperl`、`plperlu`、`plpython3u`、`pltcl`、`pltclu`、`gb18030_2022`
 - 运维：`pgaudit`、`pgauditlogtofile`、`credcheck`、`pg_hint_plan`、`pg_stat_kcache`、`pg_wait_sampling`、`pg_qualstats`、`pg_track_settings`、`pglogical`、`pg_repack`、`hypopg`、`plpgsql_check`、`pgtap`、`oracle_fdw`、`http`，以及 `wal2json` 逻辑解码输出插件
+
+镜像还包含运维工具：`pgbackrest`（基于 IvorySQL libpq 从源码构建；Debian 包对 PostgreSQL 18 过旧）、`sshd`/`ssh`（openssh-server/openssh-client），以及 Tcl 运行时和 `tcl-dev` 头文件。
 
 没有可用的 PostgreSQL 18 构建，或仅适用于 HGDB 的扩展，仍会在 HighgoBase 的 Studio 扩展列表中隐藏。
 
@@ -98,7 +100,8 @@ WHERE name IN (
   'pgmq', 'pg_cron', 'pg_net', 'pgsodium', 'supabase_vault',
   'pg_graphql', 'pg_jsonschema', 'wrappers',
   'pg_search', 'vector', 'timescaledb', 'postgis',
-  'address_standardizer', 'pg_partman', 'pg_repack', 'oracle_fdw'
+  'address_standardizer', 'pg_partman', 'pg_repack', 'oracle_fdw',
+  'pgroonga', 'pgroonga_database', 'vectorscale'
 )
 ORDER BY name;
 ```

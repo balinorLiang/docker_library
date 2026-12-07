@@ -29,9 +29,10 @@ ivorysql-highgobase:latest
 ```
 
 The first build compiles IvorySQL, PostgreSQL contrib, the source-backed
-extension set, Rust/pgrx extensions, PostGIS, pgRouting, TimescaleDB, AGE and
-pgAgent. It is network-intensive and can take a long time. BuildKit cache
-mounts are used for APT, rustup and Cargo artifacts. C/C++ and Cargo
+extension set, Rust/pgrx extensions, PostGIS, pgRouting, TimescaleDB, AGE,
+pgAgent, plus Groonga, pgroonga, pgvectorscale and pgBackRest from
+`build-extras.sh`. It is network-intensive and can take a long time. BuildKit
+cache mounts are used for APT, rustup and Cargo artifacts. C/C++ and Cargo
 parallelism default to an automatically selected value based on the Docker
 daemon's CPU and memory limits; override them on constrained or larger
 builders.
@@ -69,15 +70,16 @@ All third-party extensions are compiled from source. The build does not
 install `postgresql-18-*` PGDG packages, Supabase `.deb` files or ParadeDB
 `.deb` files.
 
-- Machine-readable pins: `extensions.env`
+- Machine-readable pins: `extensions.env`; extra component pins live at the top of `build-extras.sh`
 - Human-readable version table: [EXTENSIONS.md](EXTENSIONS.md)
-- Build implementation: `build-extensions.sh`
+- Build implementation: `build-extensions.sh` (core extensions) and `build-extras.sh` (Groonga, pgroonga, pgvectorscale, pgBackRest)
 
 Notable source pins include PostGIS 3.7.0, pgRouting 4.0.2, TimescaleDB 2.32.0,
 Apache AGE 1.8.0-rc0 (`PG18` branch tag), pg_search 0.21.4, pg_graphql 1.6.3,
-wrappers 0.6.4, pgmq 1.13.2 and pg_cron 1.6.8 (extension version 1.6).
-`EXTENSIONS.md` lists the source release and the installed PostgreSQL extension
-version for every plugin.
+wrappers 0.6.4, pgmq 1.13.2 and pg_cron 1.6.8 (extension version 1.6); extra
+components include Groonga 16.1.5, PGroonga 4.1.0, pgvectorscale 0.9.1 and
+pgBackRest 2.60.1. `EXTENSIONS.md` lists the source release and the installed
+PostgreSQL extension version for every plugin.
 
 The Rust extensions use the same features as the upstream release artifacts:
 `wrappers` is built with `all_fdws` (native and WASM FDWs); `pg_search` keeps
@@ -109,7 +111,8 @@ HighgoBase:
 - Queue and scheduling: `pgmq`, `pg_cron`, `pg_partman`; `pgagent` binary and
   SQL extension
 - Search and vectors: `pg_search`, `vector`, `vectorscale` (pgvectorscale
-  DiskANN), `pgroonga` (multilingual full-text search), `pg_trgm`, `rum`
+  DiskANN), `pgroonga` and `pgroonga_database` (multilingual full-text
+  search), `pg_trgm`, `rum`
 - Spatial and analytics: `postgis`, `address_standardizer`,
   `address_standardizer_data_us`, `postgis_raster`, `postgis_topology`,
   `postgis_sfcgal`, `postgis_tiger_geocoder`, `pgrouting`, `timescaledb`,
@@ -141,7 +144,8 @@ WHERE name IN (
   'pgmq', 'pg_cron', 'pg_net', 'pgsodium', 'supabase_vault',
   'pg_graphql', 'pg_jsonschema', 'wrappers',
   'pg_search', 'vector', 'timescaledb', 'postgis',
-  'address_standardizer', 'pg_partman', 'pg_repack', 'oracle_fdw'
+  'address_standardizer', 'pg_partman', 'pg_repack', 'oracle_fdw',
+  'pgroonga', 'pgroonga_database', 'vectorscale'
 )
 ORDER BY name;
 ```

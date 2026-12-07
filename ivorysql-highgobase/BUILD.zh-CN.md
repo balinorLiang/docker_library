@@ -26,9 +26,10 @@ ivorysql-highgobase:latest
 | --- | --- |
 | `5/bookworm/Dockerfile` | 两阶段构建：`builder` 负责编译，最终阶段只保留运行时文件 |
 | `build.sh` | 构建入口，封装 `docker build`、标签、平台和镜像导出参数 |
-| `build-extensions.sh` | 从源码编译全部第三方扩展并校验版本 |
+| `build-extensions.sh` | 从源码编译核心第三方扩展并校验版本 |
+| `build-extras.sh` | 单独编译 Groonga、pgroonga、pgvectorscale 和 pgBackRest 等附加组件 |
 | `extensions.env` | 扩展源码版本、提交号及扩展版本固定值 |
-| `EXTENSIONS.md` | 扩展源码版本与安装后版本的对照表 |
+| `EXTENSIONS.md` | 核心扩展及附加组件的源码版本与安装版本对照表 |
 | `5/bookworm/docker-entrypoint.sh` | 容器启动、初始化、`shared_preload_libraries` 配置 |
 | `5/bookworm/docker-ensure-initdb.sh` | 数据目录初始化保护脚本 |
 
@@ -42,18 +43,20 @@ ivorysql-highgobase:latest
         |      +--> 安装编译工具、Rust 工具链
         |      +--> 下载并编译 IvorySQL 5.6 + contrib
         |      +--> 可选下载 Oracle Instant Client
-        |      +--> 执行 build-extensions.sh 编译扩展
+        |      +--> 执行 build-extensions.sh 编译核心扩展
+        |      +--> 重链接 pgauditlogtofile
+        |      +--> 执行 build-extras.sh 编译 Groonga/pgroonga、pgvectorscale、pgBackRest
         |      +--> 生成 pgsodium 密钥脚本
         |      +--> 收集运行时动态库和 PROJ/GDAL 数据
         |
         +--> runtime: debian:bookworm-slim
                |
-               +--> 复制 IvorySQL、扩展、运行库、Oracle Client、gosu、pgagent
+               +--> 复制 IvorySQL、扩展、运行库、Oracle Client、gosu、pgagent、pgBackRest
                +--> 安装最小运行时依赖
                +--> 配置入口脚本、数据目录、端口和默认命令
 ```
 
-最终镜像不包含源码目录、编译器和大部分 `-dev` 开发包。
+最终镜像不包含源码目录和编译器；除 Tcl 开发头文件外，大部分 `-dev` 开发包不会进入运行镜像。
 
 ## 4. 构建参数
 
@@ -67,7 +70,7 @@ ivorysql-highgobase:latest
 | `RUSTUP_DIST_SERVER` | `https://static.rust-lang.org` | rustup 工具链下载地址 |
 | `RUSTUP_UPDATE_ROOT` | `https://static.rust-lang.org/rustup` | rustup 更新地址 |
 | `PGRX_019_VERSION` | `0.19.2` | `pg_graphql`、`wrappers` 使用的 `cargo-pgrx` 版本；`build.sh` 从 `extensions.env` 读取 |
-| `PGRX_016_VERSION` | `0.16.1` | `pg_jsonschema`、`pg_search` 使用的 `cargo-pgrx` 版本；`build.sh` 从 `extensions.env` 读取 |
+| `PGRX_016_VERSION` | `0.16.1` | `pg_jsonschema`、`pg_search`、`pgvectorscale` 使用的 `cargo-pgrx` 版本；`build.sh` 从 `extensions.env` 读取 |
 | `INSTALL_ORACLE_CLIENT` | `true` | 是否下载 Oracle Instant Client 并编译 `oracle_fdw` |
 
 注意：
@@ -93,7 +96,7 @@ Dockerfile 先按需替换 Debian APT 镜像，然后安装编译 IvorySQL 和�
 - 空间扩展依赖：GEOS、PROJ、GDAL、GeoTIFF、SFCGAL、CGAL、protobuf-c
 - 其他运行库开发包：cURL、XML、XSLT、zstd、lz4、snappy、sodium、uuid、boost 等
 
-安装结束后删除 APT 索引，减小构建层体积。
+APT 包缓存和索引通过 BuildKit cache mount 复用，不会写入最终镜像层。附加组件阶段还会单独安装 `libbz2-dev`、`libmsgpack-dev`、`libssh2-1-dev`、`libunistring-dev`、`libxxhash-dev` 和 `meson`，供 Groonga、pgroonga 与 pgBackRest 使用。
 
 #### 5.1.2 安装 Rust 工具链
 
@@ -138,9 +141,9 @@ make -C contrib install
 
 若关闭该参数，会跳过下载，后续也不会编译 `oracle_fdw`。
 
-#### 5.1.6 编译全部第三方扩展
+#### 5.1.6 编译核心扩展与附加组件
 
-Dockerfile 复制并执行 `build-extensions.sh`，编译目标是刚安装好的 IvorySQL：
+核心扩展由 `build-extensions.sh` 编译，目标是刚安装好的 IvorySQL：
 
 ```text
 /var/local/ivorysql/ivorysql-5/bin/pg_config
@@ -153,7 +156,7 @@ Dockerfile 复制并执行 `build-extensions.sh`，编译目标是刚安装好�
 - Git 标签或分支：`git clone --depth 1 --branch <ref>`
 - 固定提交号：下载 GitHub tarball，例如 `pgsodium`、`pgjwt`
 
-扩展按构建方式分为以下几类：
+核心扩展按构建方式分为以下几类：
 
 - **PGXS**：大多数 C/C++ 扩展，执行 `make PG_CONFIG=<wrapper> USE_PGXS=1` 和 `make install`。
 - **Autoconf**：PostGIS、pointcloud 等，执行 `autogen.sh`、`configure`、`make`、`make install`。
@@ -168,18 +171,34 @@ pgrx 扩展使用对应的 `cargo-pgrx` 版本：
 | `wrappers` | 0.19.2 | `pg18,all_fdws` |
 | `pg_jsonschema` | 0.16.1 | `pg18` |
 | `pg_search` | 0.16.1 | `pg18` |
+| `pgvectorscale` | 0.16.1 | `pg18,build_parallel`（附加组件阶段） |
 
 `cargo-pgrx` 会先在一个独立 Docker 层中预安装，两个版本分别为 0.19.2 和 0.16.1。这样修改普通扩展版本或构建脚本时，不需要重新编译 `cargo-pgrx`。预安装层和扩展构建层都会挂载 Cargo registry、git 与 target 缓存。
 
 每个 pgrx 扩展都会先执行 `cargo pgrx init --pg18 <pg_config>`，再以 release 模式安装。`pg_search` 不启用可选 ICU 分词器，避免与 bookworm 自带 ICU 72 冲突。
 
-构建脚本还会执行以下校验：
+`build-extensions.sh` 支持 `core`、`rust-core`、`rust-search`、`verify` 和 `all` 阶段。Dockerfile 将前四个阶段拆成独立 `RUN` 层，并在阶段之间保留 Cargo 缓存，这样较晚阶段失败时不会丢弃已完成的扩展编译。`verify` 阶段执行以下校验：
 
 - 检查每个扩展的 `.control` 文件和 `default_version` 是否与 `extensions.env` 一致
 - 检查 `wal2json.so` 是否安装成功
 - 仅在 Oracle SDK 存在时校验 `oracle_fdw`
 
 只要版本或控制文件不一致，构建就会失败，而不是静默生成版本错误的镜像。
+
+##### pgauditlogtofile 重链接
+
+`pgauditlogtofile` 的 Makefile 把 `-lz -llz4 -lzstd` 追加到 `PG_CFLAGS`，这些参数不会进入共享库链接行。PGDG 服务端通常导出了这些符号，但 IvorySQL 服务端没有，直接安装会导致模块加载时出现未定义符号。Dockerfile 在 `verify` 前通过 `SHLIB_LINK` 指定 `-lz -llz4 -lzstd` 重新编译并安装该扩展，同时把这一步放在独立层中，避免普通扩展版本变化时重复执行。
+
+##### 附加组件阶段
+
+Dockerfile 随后安装 `build-extras.sh` 所需的额外依赖，并执行该脚本。附加组件版本固定写在 `build-extras.sh` 顶部，而不是 `extensions.env`：
+
+- Groonga 16.1.5：从源码和子模块构建，作为 PGroonga 的依赖安装到 IvorySQL 前缀。
+- PGroonga 4.1.0：使用 meson/ninja 构建，同时安装 `pgroonga` 和 `pgroonga_database`。
+- pgvectorscale 0.9.1：使用 pgrx 0.16.1 和 `pg18,build_parallel` 构建，提供 `vectorscale` 扩展。
+- pgBackRest 2.60.1：使用 meson/ninja 构建，启用 libssh2，并把可执行文件安装到 IvorySQL 的 `bin/`。
+
+版本固定写在 `build-extras.sh` 中；直接执行该脚本时可以用同名环境变量（`GROONGA_VERSION`、`PGROONGA_VERSION`、`PGVECTORSCALE_VERSION`、`PGBACKREST_VERSION`）覆盖。当前 `build.sh` 没有为这些固定版本暴露独立的 build arg，常规构建以脚本中的默认值为准。脚本会校验 `pgroonga` 控制文件、`vectorscale` 控制文件和 pgBackRest 二进制版本。
 
 #### 5.1.7 生成 pgsodium 默认密钥脚本
 
@@ -196,8 +215,7 @@ pgrx 扩展使用对应的 `cargo-pgrx` 版本：
 最终镜像不安装 PostgreSQL 服务端包，因此构建阶段会递归扫描以下对象的动态库依赖：
 
 - PostgreSQL 的 `pkglibdir` 下所有 `*.so*`
-- PostgreSQL `bin` 目录中的可执行文件
-- `pgagent`
+- PostgreSQL `bin` 目录中的可执行文件（包括 `pgagent`、`pgbackrest`）
 
 脚本通过 `ldd` 和 `readelf` 解析依赖，排除 glibc 等基础系统库，把其余库按 SONAME 复制到：
 
@@ -226,7 +244,7 @@ pgrx 扩展使用对应的 `cargo-pgrx` 版本：
 随后完成以下配置：
 
 - 创建 UID/GID 为 1000 的 `ivorysql` 用户
-- 按需切换 Debian APT 镜像并安装最小运行时依赖
+- 按需切换 Debian APT 镜像并安装最小运行时依赖，包括 Tcl 运行时和 `tcl-dev` 头文件
 - 设置 `PGDATA=/var/local/ivorysql/ivorysql-5/data`
 - 设置 `LD_LIBRARY_PATH=/opt/ivorysql/ext-libs:/opt/ivorysql/oracle`
 - 设置 `PROJ_DATA`、`PROJ_LIB`、`GDAL_DATA`
@@ -245,7 +263,7 @@ pgrx 扩展使用对应的 `cargo-pgrx` 版本：
 - Docker Engine 或 Docker Desktop，使用 Linux 容器模式
 - 可通过 Bash 执行 `build.sh`，Windows 可使用 WSL2 或 Git Bash
 - 能访问 GitHub、Debian APT 源、crates.io、`static.rust-lang.org`；启用 Oracle 时还需访问 `download.oracle.com`
-- 建议准备充足磁盘和内存。首次构建会编译 IvorySQL、PostGIS、TimescaleDB、pgRouting 和多个 pgrx 扩展，耗时可能从几十分钟到数小时
+- 建议准备充足磁盘和内存。首次构建会编译 IvorySQL、PostGIS、TimescaleDB、pgRouting、多个 pgrx 扩展，以及 Groonga、PGroonga、pgvectorscale 和 pgBackRest，耗时可能从几十分钟到数小时
 
 首次构建建议至少准备 8 GB 内存和 30 GB 可用磁盘；具体取决于构建缓存、并行度和平台模拟。默认 `auto` 会约束并行度，若仍发生 OOM，可手动设置 `BUILD_JOBS=1`、`CARGO_BUILD_JOBS=1`。
 
@@ -301,7 +319,7 @@ bash build.sh --no-cache
 
 ### 6.4 直接使用 `docker build`
 
-不经过 `build.sh` 时，构建上下文必须是 `ivorysql-highgobase` 目录，因为 Dockerfile 会复制该目录下的 `extensions.env`、`EXTENSIONS.md` 和入口脚本。
+不经过 `build.sh` 时，构建上下文必须是 `ivorysql-highgobase` 目录，因为 Dockerfile 会复制该目录下的 `build-extensions.sh`、`build-extras.sh`、`extensions.env`、`EXTENSIONS.md` 和入口脚本。
 
 Dockerfile 使用 BuildKit 缓存挂载，直接构建时必须启用 BuildKit。Dockerfile 中并行度默认仍为 2；以下示例按 8 核、16 GB 构建资源使用 8/4，实际执行时请按机器资源调整。
 
@@ -397,6 +415,8 @@ docker load -i dist/ivorysql-highgobase-5.6.tar
 - Builder 阶段为 APT 包索引与缓存、rustup 下载、Cargo registry/git 以及 Cargo target 目录启用 BuildKit cache mount。
 - `cargo-pgrx` 两个版本在独立层中预安装，修改普通扩展版本时不会连带重编译 `cargo-pgrx`。
 - 所有 pgrx 扩展共享 `CARGO_TARGET_DIR=/opt/ivorysql-cargo-target`，重复构建可复用 Rust 依赖编译结果。
+- `build-extras.sh` 及其 APT 依赖位于核心扩展之后的独立层，附加组件变化不会使已缓存的核心扩展阶段失效。
+- `pgauditlogtofile` 重链接也位于独立层，避免普通扩展版本变化时重复执行。
 - 构建阶段使用 BuildKit，运行时镜像不包含这些缓存内容。
 
 注意：`--no-cache` 只要求重新执行 Dockerfile 层，不会自动删除 BuildKit cache mount。如需彻底清理缓存，可执行：
@@ -457,12 +477,19 @@ WHERE name IN (
   'pgmq', 'pg_cron', 'pg_net', 'pgsodium', 'supabase_vault',
   'pg_graphql', 'pg_jsonschema', 'wrappers',
   'pg_search', 'vector', 'timescaledb', 'postgis',
-  'address_standardizer', 'pg_partman', 'pg_repack', 'oracle_fdw'
+  'address_standardizer', 'pg_partman', 'pg_repack', 'oracle_fdw',
+  'pgroonga', 'pgroonga_database', 'vectorscale'
 )
 ORDER BY name;
 ```
 
 版本应与 `EXTENSIONS.md` 中的 `Extension version` 列一致。启用 `INSTALL_ORACLE_CLIENT=false` 时，`oracle_fdw` 不出现属于预期行为。
+
+检查 pgBackRest 二进制版本：
+
+```bash
+docker exec -it -u ivorysql ivorysql-build-test pgbackrest version
+```
 
 清理测试容器：
 
@@ -483,6 +510,9 @@ docker rm -f ivorysql-build-test
 | 构建耗时很长 | 首次构建需要编译完整数据库和多套扩展；后续未失效的 Docker 层会复用缓存 |
 | `--platform` 构建非常慢 | 跨架构构建可能使用 QEMU 模拟；优先在与目标架构一致的机器上构建 |
 | 启动时报缺少动态库 | 构建阶段运行库收集不完整；检查构建日志中的 `ldd`/`readelf` 步骤，并确认未手工裁剪 `/opt/ivorysql/ext-libs` |
+| Groonga 或 pgroonga 编译失败 | Groonga 需要递归拉取子模块；检查 GitHub 连通性以及 `libbz2-dev`、`libmsgpack-dev`、`libunistring-dev`、`libxxhash-dev` 是否安装 |
+| `pgbackrest version` 与固定版本不一致 | 检查 `build-extras.sh` 顶部的 `PGBACKREST_VERSION`，并确认 meson 检测到了 libssh2 |
+| `pgauditlogtofile` 加载时报未定义符号 | 说明重链接层未执行或链接库缺失；确认 Dockerfile 的 `SHLIB_LINK` 步骤执行成功 |
 | `oracle_fdw` 不存在 | 通常是因为使用了 `INSTALL_ORACLE_CLIENT=false`；这是预期结果 |
 
 ## 9. 相关文档
@@ -491,5 +521,6 @@ docker rm -f ivorysql-build-test
 - 镜像使用和部署：[README.md](README.md)、[README.zh-CN.md](README.zh-CN.md)
 - 扩展及版本明细：[EXTENSIONS.md](EXTENSIONS.md)
 - 扩展固定版本：[extensions.env](extensions.env)
+- 附加组件固定版本：`build-extras.sh` 顶部
 - Supabase 扩展覆盖报告：[SUPABASE-EXTENSIONS.zh-CN.md](SUPABASE-EXTENSIONS.zh-CN.md)
 - HighgoBase 部署：`../../higobase/standalone-deploy-shell/deploy.sh`
