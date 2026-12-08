@@ -135,9 +135,17 @@ RUN set -eux; \
 COPY hpedb.tar /tmp/hpedb.tar
 RUN set -eux; \
     mkdir -p /usr/src/hpedb; \
-    tar --extract --file /tmp/hpedb.tar \
-        --directory /usr/src/hpedb --strip-components 1; \
-    rm -f /tmp/hpedb.tar; \
+    mkdir -p /tmp/hpedb-src; \
+    tar --extract --file /tmp/hpedb.tar --directory /tmp/hpedb-src; \
+    configure_path="$(find /tmp/hpedb-src -maxdepth 3 -type f -name configure -print -quit)"; \
+    if [ -z "$configure_path" ]; then \
+        echo "ERROR: configure not found in HPEDB source archive" >&2; \
+        exit 1; \
+    fi; \
+    src_dir="$(dirname "$configure_path")"; \
+    rmdir /usr/src/hpedb; \
+    mv "$src_dir" /usr/src/hpedb; \
+    rm -rf /tmp/hpedb.tar /tmp/hpedb-src; \
     rm -rf /usr/src/hpedb/.git; \
     cd /usr/src/hpedb; \
     ./configure \
