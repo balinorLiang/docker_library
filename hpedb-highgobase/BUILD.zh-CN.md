@@ -148,7 +148,7 @@ APT 包缓存和索引通过 BuildKit cache mount 复用，不会写入最终镜
 2. 计算并比对 `HPEDB_TAR_SHA256`。
 3. 通过硬链接优先、复制兜底的方式将源码包暂存为构建上下文中的 `hpedb.tar`；构建退出时只清理由脚本创建的暂存文件。
 
-Dockerfile 将 `hpedb.tar` 复制到 `/tmp/hpedb.tar`，先完整解压到临时目录，再自动定位 `configure` 所在目录并移动到 `/usr/src/hpedb`（兼容 `./hpedb/...`、`hpedb/...` 或源码直接在根目录的打包方式），删除源码内的 `.git`，然后配置并安装到：
+Dockerfile 将 `hpedb.tar` 复制到 `/tmp/hpedb.tar`，先完整解压到临时目录，再自动定位 `configure` 所在目录并移动到 `/usr/src/hpedb`（兼容 `./hpedb/...`、`hpedb/...` 或源码直接在根目录的打包方式），删除源码内的 `.git`，并把文本文件的 CRLF 换行统一转换为 LF（兼容 Windows 检出的源码包），然后配置并安装到：
 
 ```text
 /var/local/ivorysql/ivorysql-5
@@ -630,6 +630,7 @@ docker image inspect hpedb-highgobase-ha:1.0.4 \
 | `HPEDB source archive checksum mismatch` | 源码包与当前固定版本不一致；换成匹配的 `hpedb.tar`，或同时更新 `HPEDB_TAR_SHA256` |
 | `refusing to overwrite unexpected staged archive` | 构建目录中的 `hpedb.tar` 是其他版本；删除该文件或恢复为固定源码包 |
 | `tar` 解压后找不到 `configure` | 源码包内没有 `configure`，可能是未执行 autogen 的 git 源码；Dockerfile 会自动定位 `configure` 所在目录，不再依赖固定顶层目录名 |
+| `./configure: not found`，但文件实际存在 | 源码包使用 CRLF（Windows）换行，解释器被识别为 `/bin/sh\\r`；Dockerfile 会在配置前自动把文本文件归一化为 LF |
 | `apt-get update` 失败 | 网络无法访问 Debian 源；尝试 `USE_CHINA_MIRROR=true`，或为 Docker 配置代理 |
 | GitHub 下载或 clone 失败 | 检查 GitHub 连通性；扩展源码固定为具体标签或提交，不会回退到其他版本 |
 | rustup 下载失败 | 检查 `RUSTUP_DIST_SERVER`、`RUSTUP_UPDATE_ROOT` 和代理设置 |

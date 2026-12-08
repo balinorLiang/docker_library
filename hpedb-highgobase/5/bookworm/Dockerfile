@@ -148,6 +148,8 @@ RUN set -eux; \
     rm -rf /tmp/hpedb.tar /tmp/hpedb-src; \
     rm -rf /usr/src/hpedb/.git; \
     cd /usr/src/hpedb; \
+    cr="$(printf '\r')"; \
+    find . -type f -print0 | xargs -0 grep -IlZ "$cr" | xargs -0 -r sed -i 's/\r$//'; \
     ./configure \
         --prefix="$PG_PREFIX" \
         --enable-rpath \
