@@ -1,8 +1,8 @@
 # hpedb-highgobase
 
 Standalone HPEDB 1.0.4 image for HighgoBase. HPEDB 1.0.4 is based on
-IvorySQL 5.7 with a PostgreSQL 18.7 kernel. The image is built from
-`/d/IvorySQL/hpedb.tar` and keeps the upstream `docker_library/5` build files
+IvorySQL 5.7 with a PostgreSQL 18.7 kernel. The image is built from the HPEDB
+1.0.4 `hpedb.tar` source archive and keeps the upstream `docker_library/5` build files
 untouched.
 
 This variant is intentionally limited to:
@@ -22,8 +22,10 @@ cd docker_library/hpedb-highgobase
 bash build.sh
 ```
 
-The build reads `/d/IvorySQL/hpedb.tar` and verifies its SHA-256 by default.
-Use `HPEDB_TAR` or `--source-tar` for another archive.
+The build auto-detects `hpedb.tar` in the repository directory, the current
+directory, and common locations such as `/d/IvorySQL`, `/mnt/d/IvorySQL`,
+`$HOME/IvorySQL`, `/data/IvorySQL`, `/opt/IvorySQL` and `/tmp`, then verifies
+its SHA-256. Use `HPEDB_TAR` or `--source-tar` to point at another archive.
 
 The build produces these local tags:
 
@@ -63,7 +65,7 @@ BUILD_JOBS=8 CARGO_BUILD_JOBS=4 bash build.sh
 bash build.sh --platform linux/amd64 --save ../../higobase/standalone-deploy-shell/images/
 
 # Use another HPEDB source archive.
-bash build.sh --source-tar /d/IvorySQL/hpedb.tar
+bash build.sh --source-tar /path/to/hpedb.tar
 ```
 
 `oracle_fdw` needs the Oracle Instant Client SDK at build time and the client

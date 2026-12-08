@@ -1,6 +1,6 @@
 # hpedb-highgobase
 
-用于 HighgoBase 的独立 HPEDB 1.0.4 镜像。HPEDB 1.0.4 基于 IvorySQL 5.7，内核为 PostgreSQL 18.7。镜像从 `/d/IvorySQL/hpedb.tar` 源码包构建，并保持上游 `docker_library/5` 构建文件不变。
+用于 HighgoBase 的独立 HPEDB 1.0.4 镜像。HPEDB 1.0.4 基于 IvorySQL 5.7，内核为 PostgreSQL 18.7。镜像从 HPEDB 1.0.4 源码包 `hpedb.tar` 构建，并保持上游 `docker_library/5` 构建文件不变。
 
 该变体有意限定为：
 
@@ -17,7 +17,7 @@ cd docker_library/hpedb-highgobase
 bash build.sh
 ```
 
-默认读取 `/d/IvorySQL/hpedb.tar` 并校验 SHA-256；其他路径可用 `HPEDB_TAR` 或 `--source-tar` 指定。
+默认按顺序查找仓库目录、当前目录、`/d/IvorySQL`、`/mnt/d/IvorySQL`、`$HOME/IvorySQL`、`/data/IvorySQL`、`/opt/IvorySQL` 和 `/tmp` 下的 `hpedb.tar` 并校验 SHA-256；其他路径可用 `HPEDB_TAR` 或 `--source-tar` 指定。
 
 构建会生成本地标签：
 
@@ -47,7 +47,7 @@ BUILD_JOBS=8 CARGO_BUILD_JOBS=4 bash build.sh
 bash build.sh --platform linux/amd64 --save ../../higobase/standalone-deploy-shell/images/
 
 # 使用其他 HPEDB 源码包。
-bash build.sh --source-tar /d/IvorySQL/hpedb.tar
+bash build.sh --source-tar /path/to/hpedb.tar
 ```
 
 `oracle_fdw` 在构建时需要 Oracle Instant Client SDK，运行时需要客户端库。镜像默认从 Oracle 下载这两部分。当 `INSTALL_ORACLE_CLIENT=true` 时，该下载是必需步骤；如果无法访问 Oracle，请显式禁用，镜像中将不包含 `oracle_fdw`。

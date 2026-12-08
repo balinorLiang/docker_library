@@ -213,7 +213,7 @@ docker exec -it -u ivorysql hpedb-build-test pgbackrest version
 - `EXTENSIONS.md`：源码仓库、源码版本和安装版本的对照表。
 - `build.sh`：构建入口，负责自动并行度、BuildKit 构建和镜像参数传递。
 - `build-extensions.sh`：核心扩展的克隆、编译和 `check_control` 校验流程。
-- `5/bookworm/Dockerfile`：从 `/d/IvorySQL/hpedb.tar` 构建 HPEDB 1.0.4 及 `make -C contrib install`。
+- `5/bookworm/Dockerfile`：从 HPEDB 1.0.4 源码包 `hpedb.tar` 构建 HPEDB 及 `make -C contrib install`。
 - HPEDB 1.0.4 源码包中的 contrib `.control` 文件：用于核对标准 contrib 的实际 `default_version`。
 - PGroonga 4.0.4 发布说明（正式加入 PostgreSQL 18 支持）：https://github.com/pgroonga/pgroonga/releases/tag/4.0.4
 - PGroonga 4.1.0 源码标签（当前镜像固定版本，包含 `pgroonga` 和 `pgroonga_database`）：https://github.com/pgroonga/pgroonga/tree/4.1.0

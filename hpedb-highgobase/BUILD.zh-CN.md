@@ -7,7 +7,7 @@
 `hpedb-highgobase` 是面向 HighgoBase 单机部署的 HPEDB 镜像，当前限定为：
 
 - HPEDB 1.0.4，对应 IvorySQL 5.7 / PostgreSQL 18.7 ABI
-- 主源码包为 `/d/IvorySQL/hpedb.tar`
+- 主源码包为 `hpedb.tar`，默认自动探测常见路径
 - Debian bookworm
 - PostgreSQL 模式（`--dbmode=pg`）
 - 单机基础镜像；Patroni HA 为 `patroni/` 下的独立镜像层，不在单机镜像内
@@ -17,7 +17,7 @@
 当前固定源码包的信息如下：
 
 ```text
-文件：/d/IvorySQL/hpedb.tar
+文件：hpedb.tar
 大小：401530156 bytes
 SHA-256：44172cf09c42699a2c8b74ec35535edb87a7f7b90e8021ab0843a35b19973e61
 源码：HPEDB_1_0_4_STABLE，tag HPEDB_1.0.4_7
@@ -53,7 +53,7 @@ hpedb-highgobase:latest
 构建上下文 hpedb-highgobase/
         |
         +--> build.sh
-        |      +--> 校验 /d/IvorySQL/hpedb.tar 的 SHA-256
+        |      +--> 校验 HPEDB 源码包 hpedb.tar 的 SHA-256
         |      +--> 将源码包暂存为构建上下文中的 hpedb.tar
         |      +--> 自动选择 C/C++ 与 Cargo 并行度
         |
@@ -87,7 +87,7 @@ hpedb-highgobase:latest
 | `HPEDB_VERSION` | `1.0.4` | HPEDB 产品版本；当前仅支持 1.0.4 |
 | `IVORYSQL_VERSION` | `5.7` | HPEDB 内置 IvorySQL 版本；当前仅支持 5.7 |
 | `TAG` | `1.0.4` | 主标签；同时生成 `TAG-bookworm` 和 `latest` |
-| `HPEDB_TAR` | `/d/IvorySQL/hpedb.tar` | HPEDB 源码包 |
+| `HPEDB_TAR` | 自动探测 | HPEDB 源码包 |
 | `HPEDB_TAR_SHA256` | 当前源码包的固定 SHA-256 | 防止误用其他源码包 |
 | `VERIFY_HPEDB_TAR` | `true` | 是否校验源码包 SHA-256 |
 | `USE_CHINA_MIRROR` | `false` | 为 `true` 时将 Debian APT 源替换为中科大镜像 |
@@ -144,7 +144,7 @@ APT 包缓存和索引通过 BuildKit cache mount 复用，不会写入最终镜
 
 `build.sh` 在启动 Docker 前完成以下步骤：
 
-1. 检查 `/d/IvorySQL/hpedb.tar` 是否存在。
+1. 解析源码包路径：优先使用 `HPEDB_TAR` 或 `--source-tar`，否则依次检查仓库目录、当前目录及常见安装路径下的 `hpedb.tar`。
 2. 计算并比对 `HPEDB_TAR_SHA256`。
 3. 通过硬链接优先、复制兜底的方式将源码包暂存为构建上下文中的 `hpedb.tar`；构建退出时只清理由脚本创建的暂存文件。
 
@@ -309,7 +309,7 @@ Dockerfile 随后安装 `build-extras.sh` 所需的额外依赖，并执行该�
 
 - Docker Engine 或 Docker Desktop，使用 Linux 容器模式
 - 可通过 Bash 执行 `build.sh`，Windows 可使用 WSL2 或 Git Bash
-- `/d/IvorySQL/hpedb.tar` 存在，且 SHA-256 与 `build.sh` 中的默认值一致；其他路径可通过 `HPEDB_TAR` 或 `--source-tar` 指定
+- `hpedb.tar` 可用：默认自动探测仓库目录、当前目录、`/d/IvorySQL`、`/mnt/d/IvorySQL`、`$HOME/IvorySQL`、`/data/IvorySQL`、`/opt/IvorySQL` 和 `/tmp`，且 SHA-256 与 `build.sh` 中的默认值一致；也可通过 `HPEDB_TAR` 或 `--source-tar` 指定
 - 能访问 GitHub、Debian APT 源、crates.io、`static.rust-lang.org`；启用 Oracle 时还需访问 `download.oracle.com`
 - 建议准备充足磁盘和内存。首次构建会编译 HPEDB、PostGIS、TimescaleDB、pgRouting、多个 pgrx 扩展，以及 Groonga、PGroonga、pgvectorscale 和 pgBackRest，耗时可能从几十分钟到数小时
 
@@ -336,7 +336,7 @@ docker image ls hpedb-highgobase
 | --- | --- |
 | `--tag TAG` | 指定主标签，默认 `1.0.4`；同时生成 `TAG-bookworm` 和 `latest` |
 | `--variant bookworm` | 当前仅支持 bookworm |
-| `--source-tar PATH` | 指定 HPEDB 源码包，默认 `/d/IvorySQL/hpedb.tar` |
+| `--source-tar PATH` | 指定 HPEDB 源码包，默认自动探测 `hpedb.tar` |
 | `--platform VALUE` | 传递给 `docker build --platform`，例如 `linux/amd64` |
 | `--no-cache` | 禁用 Dockerfile 层缓存；BuildKit cache mount 仍会复用 |
 | `--save PATH` | 使用 `docker save` 导出镜像 tar |
@@ -357,7 +357,7 @@ BUILD_JOBS=8 CARGO_BUILD_JOBS=4 bash build.sh
 bash build.sh --platform linux/amd64 --save ./dist/
 
 # 使用其他 HPEDB 源码包
-bash build.sh --source-tar /d/IvorySQL/hpedb.tar
+bash build.sh --source-tar /path/to/hpedb.tar
 
 # 重新执行 Dockerfile 层（BuildKit 挂载缓存仍会复用）
 bash build.sh --no-cache
@@ -379,7 +379,7 @@ Linux/macOS/WSL：
 
 ```bash
 cd docker_library/hpedb-highgobase
-cp /d/IvorySQL/hpedb.tar ./hpedb.tar
+cp /path/to/hpedb.tar ./hpedb.tar
 sha256sum ./hpedb.tar
 
 DOCKER_BUILDKIT=1 docker build \
@@ -626,7 +626,7 @@ docker image inspect hpedb-highgobase-ha:1.0.4 \
 
 | 现象 | 原因与处理 |
 | --- | --- |
-| `HPEDB source archive not found` | `/d/IvorySQL/hpedb.tar` 不存在或路径不可见；检查 `HPEDB_TAR`、`--source-tar`，WSL 下确认 `/d/IvorySQL` 挂载 |
+| `HPEDB source archive not found` | 未找到 `hpedb.tar`；设置 `HPEDB_TAR`、传入 `--source-tar`，或把源码包放到仓库目录/当前目录/常见路径。Linux 下 `/d/IvorySQL` 是 Git Bash 路径，WSL 使用 `/mnt/d/IvorySQL` |
 | `HPEDB source archive checksum mismatch` | 源码包与当前固定版本不一致；换成匹配的 `hpedb.tar`，或同时更新 `HPEDB_TAR_SHA256` |
 | `refusing to overwrite unexpected staged archive` | 构建目录中的 `hpedb.tar` 是其他版本；删除该文件或恢复为固定源码包 |
 | `tar` 解压后找不到 `configure` | 源码包顶层目录结构与预期不符；当前包应为 `./hpedb/`，Dockerfile 使用 `--strip-components 1` |

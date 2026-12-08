@@ -11,7 +11,7 @@ HPEDB_VERSION="${HPEDB_VERSION:-1.0.4}"
 IVORYSQL_VERSION="${IVORYSQL_VERSION:-5.7}"
 VARIANT="${VARIANT:-bookworm}"
 TAG="${TAG:-$HPEDB_VERSION}"
-HPEDB_TAR="${HPEDB_TAR:-/d/IvorySQL/hpedb.tar}"
+HPEDB_TAR="${HPEDB_TAR:-}"
 HPEDB_TAR_SHA256="${HPEDB_TAR_SHA256:-44172cf09c42699a2c8b74ec35535edb87a7f7b90e8021ab0843a35b19973e61}"
 VERIFY_HPEDB_TAR="${VERIFY_HPEDB_TAR:-true}"
 USE_CHINA_MIRROR="${USE_CHINA_MIRROR:-false}"
@@ -36,7 +36,7 @@ extensions.env, matching ivorysql-highgobase.
 Options:
   --tag TAG          Image tag (default: 1.0.4)
   --variant NAME     Debian variant (only bookworm is supported: bookworm)
-  --source-tar PATH  HPEDB source tar (default: /d/IvorySQL/hpedb.tar)
+  --source-tar PATH  HPEDB source tar (default: auto-detect hpedb.tar)
   --platform VALUE   Optional docker build --platform value
   --no-cache         Disable the Docker build cache
   --save PATH        Save the image tar to PATH (directory or file)
@@ -46,7 +46,7 @@ Environment:
   IMAGE_NAME               Default image name: hpedb-highgobase
   HPEDB_VERSION            Default HPEDB product version: 1.0.4
   IVORYSQL_VERSION         Default IvorySQL version: 5.7
-  HPEDB_TAR                Source archive (default: /d/IvorySQL/hpedb.tar)
+  HPEDB_TAR                Source archive (default: auto-detect hpedb.tar)
   HPEDB_TAR_SHA256         Expected source archive SHA-256
   VERIFY_HPEDB_TAR         true to verify the source archive checksum
   USE_CHINA_MIRROR         true to use the USTC Debian mirror
@@ -115,6 +115,30 @@ if [[ "$HPEDB_VERSION" != "1.0.4" ]]; then
 	exit 2
 fi
 
+# Resolve the source archive unless HPEDB_TAR or --source-tar set it.
+if [[ -z "$HPEDB_TAR" ]]; then
+	for candidate in \
+		"$ROOT_DIR/hpedb.tar" \
+		"$PWD/hpedb.tar" \
+		"/d/IvorySQL/hpedb.tar" \
+		"/mnt/d/IvorySQL/hpedb.tar" \
+		"$HOME/IvorySQL/hpedb.tar" \
+		"/data/IvorySQL/hpedb.tar" \
+		"/opt/IvorySQL/hpedb.tar" \
+		"/tmp/hpedb.tar"; do
+		if [[ -f "$candidate" ]]; then
+			HPEDB_TAR="$candidate"
+			break
+		fi
+	done
+fi
+
+if [[ -z "$HPEDB_TAR" ]]; then
+	echo "ERROR: HPEDB source archive not found." >&2
+	echo "       Set HPEDB_TAR, pass --source-tar PATH, or place hpedb.tar in $ROOT_DIR." >&2
+	echo "       Auto-detected locations include /d/IvorySQL, /mnt/d/IvorySQL, \$HOME/IvorySQL, /data/IvorySQL, /opt/IvorySQL and /tmp." >&2
+	exit 1
+fi
 if [[ ! -f "$HPEDB_TAR" ]]; then
 	echo "ERROR: HPEDB source archive not found: $HPEDB_TAR" >&2
 	echo "       Set HPEDB_TAR or pass --source-tar PATH." >&2
