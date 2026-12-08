@@ -25,6 +25,7 @@ extension coverage.
 | `supabase_vault` | `github.com/supabase/vault` | `v0.3.2` | 0.3.2 | 0.3.2 |
 | `pgmq` | `github.com/pgmq/pgmq` | `v1.13.2` | 1.13.2 | 1.13.2 |
 | `pgjwt` | `github.com/michelp/pgjwt` | `f3d82fd` | 0.2.0 | 0.2.0 |
+| `pg_hashids` | `github.com/iCyberon/pg_hashids` | `cd0e1b31` | 1.3 | 1.3 |
 | `index_advisor` | `github.com/supabase/index_advisor` | `v0.2.1` | 0.2.1 | 0.2.1 |
 | `pg_graphql` | `github.com/supabase/pg_graphql` | `v1.6.3` | 1.6.3 | 1.6.3 |
 | `pg_jsonschema` | `github.com/supabase/pg_jsonschema` | `v0.3.4` | 0.3.4 | 0.3.4 |

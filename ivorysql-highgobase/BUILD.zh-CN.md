@@ -154,7 +154,7 @@ make -C contrib install
 源码获取方式有两类：
 
 - Git 标签或分支：`git clone --depth 1 --branch <ref>`
-- 固定提交号：下载 GitHub tarball，例如 `pgsodium`、`pgjwt`
+- 固定提交号：下载 GitHub tarball，例如 `pgsodium`、`pgjwt`、`pg_hashids`
 
 核心扩展按构建方式分为以下几类：
 
@@ -162,6 +162,8 @@ make -C contrib install
 - **Autoconf**：PostGIS、pointcloud 等，执行 `autogen.sh`、`configure`、`make`、`make install`。
 - **CMake**：pgRouting、TimescaleDB、pgAgent。TimescaleDB 关闭回归测试、告警即错误和遥测；pgAgent 使用 `PG_EXTENSION=ON`，同时生成调度器二进制和 SQL 扩展。
 - **Rust/pgrx**：`pg_graphql`、`pg_jsonschema`、`wrappers`、`pg_search`。
+
+`pg_hashids` 固定到上游提交 `cd0e1b31d52b394a0df64079406a14a4f7387cd6`，通过 PGXS 编译自带的 `hashids.c`，不依赖 PCRE 等额外运行库，也不需要加入 `shared_preload_libraries`。
 
 pgrx 扩展使用对应的 `cargo-pgrx` 版本：
 
@@ -475,7 +477,7 @@ SELECT name, default_version, installed_version
 FROM pg_available_extensions
 WHERE name IN (
   'pgmq', 'pg_cron', 'pg_net', 'pgsodium', 'supabase_vault',
-  'pg_graphql', 'pg_jsonschema', 'wrappers',
+  'pg_graphql', 'pg_jsonschema', 'wrappers', 'pg_hashids',
   'pg_search', 'vector', 'timescaledb', 'postgis',
   'address_standardizer', 'pg_partman', 'pg_repack', 'oracle_fdw',
   'pgroonga', 'pgroonga_database', 'vectorscale'

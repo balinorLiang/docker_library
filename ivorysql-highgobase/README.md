@@ -76,10 +76,10 @@ install `postgresql-18-*` PGDG packages, Supabase `.deb` files or ParadeDB
 
 Notable source pins include PostGIS 3.7.0, pgRouting 4.0.2, TimescaleDB 2.32.0,
 Apache AGE 1.8.0-rc0 (`PG18` branch tag), pg_search 0.21.4, pg_graphql 1.6.3,
-wrappers 0.6.4, pgmq 1.13.2 and pg_cron 1.6.8 (extension version 1.6); extra
-components include Groonga 16.1.5, PGroonga 4.1.0, pgvectorscale 0.9.1 and
-pgBackRest 2.60.1. `EXTENSIONS.md` lists the source release and the installed
-PostgreSQL extension version for every plugin.
+wrappers 0.6.4, pgmq 1.13.2, pg_hashids (commit `cd0e1b31`) and pg_cron 1.6.8
+(extension version 1.6); extra components include Groonga 16.1.5, PGroonga
+4.1.0, pgvectorscale 0.9.1 and pgBackRest 2.60.1. `EXTENSIONS.md` lists the
+source release and the installed PostgreSQL extension version for every plugin.
 
 The Rust extensions use the same features as the upstream release artifacts:
 `wrappers` is built with `all_fdws` (native and WASM FDWs); `pg_search` keeps
@@ -107,7 +107,7 @@ The image bundles the source-built PostgreSQL 18 extension set used by
 HighgoBase:
 
 - Supabase: `pg_graphql`, `pg_net`, `pgsodium`, `supabase_vault`,
-  `pg_jsonschema`, `wrappers`, `index_advisor`, `pgjwt`
+  `pg_jsonschema`, `wrappers`, `index_advisor`, `pgjwt`, `pg_hashids`
 - Queue and scheduling: `pgmq`, `pg_cron`, `pg_partman`; `pgagent` binary and
   SQL extension
 - Search and vectors: `pg_search`, `vector`, `vectorscale` (pgvectorscale
@@ -142,7 +142,7 @@ SELECT name, default_version, installed_version
 FROM pg_available_extensions
 WHERE name IN (
   'pgmq', 'pg_cron', 'pg_net', 'pgsodium', 'supabase_vault',
-  'pg_graphql', 'pg_jsonschema', 'wrappers',
+  'pg_graphql', 'pg_jsonschema', 'wrappers', 'pg_hashids',
   'pg_search', 'vector', 'timescaledb', 'postgis',
   'address_standardizer', 'pg_partman', 'pg_repack', 'oracle_fdw',
   'pgroonga', 'pgroonga_database', 'vectorscale'

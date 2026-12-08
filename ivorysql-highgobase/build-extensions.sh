@@ -280,6 +280,9 @@ build_pgxs pgmq "$SRC/pgmq/pgmq-extension"
 fetch_tarball pgjwt "https://github.com/michelp/pgjwt/archive/$PGJWT_REF.tar.gz"
 build_pgxs pgjwt "$SRC/pgjwt"
 
+fetch_tarball pg_hashids "https://github.com/iCyberon/pg_hashids/archive/$PG_HASHIDS_REF.tar.gz"
+build_pgxs pg_hashids "$SRC/pg_hashids"
+
 clone_ref hypopg https://github.com/hypopg/hypopg.git "$HYPOPG_VERSION"
 build_pgxs hypopg "$SRC/hypopg"
 
@@ -417,6 +420,7 @@ check_control pgsodium "$PGSODIUM_EXT_VERSION"
 check_control supabase_vault "$SUPABASE_VAULT_EXT_VERSION"
 check_control pgmq "$PGMQ_EXT_VERSION"
 check_control pgjwt "$PGJWT_EXT_VERSION"
+check_control pg_hashids "$PG_HASHIDS_EXT_VERSION"
 check_control index_advisor "$INDEX_ADVISOR_EXT_VERSION"
 check_control pg_graphql "$PG_GRAPHQL_VERSION"
 check_control pg_jsonschema "$PG_JSONSCHEMA_VERSION"
