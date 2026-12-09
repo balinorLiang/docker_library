@@ -46,6 +46,37 @@ bash build.sh --platform linux/amd64 --save ../../higobase/standalone-deploy-she
 
 `oracle_fdw` 在构建时需要 Oracle Instant Client SDK，运行时需要客户端库。镜像默认从 Oracle 下载这两部分。当 `INSTALL_ORACLE_CLIENT=true` 时，该下载是必需步骤；如果无法访问 Oracle，请显式禁用，镜像中将不包含 `oracle_fdw`。
 
+## 数据库角色
+
+镜像沿用 HGDB 的双角色初始化模式：先保留 IvorySQL 原生超级用户
+`ivorysql`，再创建 HighgoBase 平台使用的兼容超级用户 `postgres`。两个角色
+都允许登录并具有超级用户权限，可以在同一个集群中同时使用。
+
+- `IVORYSQL_USER` 控制原生超级用户，默认值由 `IVORYSQL_NATIVE_USER` 提供，本镜像为 `ivorysql`
+- `POSTGRES_USER` 控制平台兼容超级用户，默认值为 `postgres`
+- 两个角色默认使用同一密码；如需分离密码，可分别设置 `IVORYSQL_PASSWORD` 和 `POSTGRES_PASSWORD`
+- 容器运行 PostgreSQL 进程的 Linux 用户仍是 `ivorysql`；`postgres` 是数据库角色，不是额外的 OS 用户
+
+不要用 `POSTGRES_USER=ivorysql` 来代替原生用户。新逻辑不会再把 `POSTGRES_USER`
+映射为初始化用户，`ivorysql` 和 `postgres` 会并存。
+即使旧部署仍设置 `POSTGRES_USER=ivorysql`，入口脚本也会保留原生 `ivorysql`，
+并补建 `postgres` 兼容角色。
+
+首次初始化后可以这样验证：
+
+```sql
+SELECT rolname, rolsuper, rolcanlogin
+FROM pg_roles
+WHERE rolname IN ('ivorysql', 'postgres')
+ORDER BY rolname;
+```
+
+已有的数据目录不会重新执行 `initdb`，因此升级镜像后需要一次性创建缺少的角色：
+
+```sql
+CREATE ROLE postgres LOGIN SUPERUSER PASSWORD '与 IVORYSQL_PASSWORD 相同';
+```
+
 ## 源码版本固定与扩展版本
 
 所有第三方扩展均从源码编译。构建过程不会安装 `postgresql-18-*` PGDG 包、Supabase `.deb` 文件或 ParadeDB `.deb` 文件。

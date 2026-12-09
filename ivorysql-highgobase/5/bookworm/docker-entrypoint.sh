@@ -268,6 +268,37 @@ docker_setup_db() {
 	fi
 }
 
+# HighgoBase compatibility role. IvorySQL and HPEDB keep their native bootstrap
+# superuser (ivorysql), while the HighgoBase platform also requires the
+# conventional postgres role. Both roles therefore coexist in one cluster.
+docker_setup_compat_role() {
+	local role="${POSTGRES_USER:-postgres}"
+	local password="${POSTGRES_PASSWORD:-${IVORYSQL_PASSWORD:-}}"
+
+	# A legacy deployment may still set POSTGRES_USER to the native user.
+	# Keep the native role and still create the platform postgres role.
+	if [ "$role" = "$IVORYSQL_USER" ]; then
+		role='postgres'
+	fi
+	if [ -z "$role" ] || [ "$role" = "$IVORYSQL_USER" ]; then
+		return 0
+	fi
+	if [ -z "$password" ]; then
+		printf >&2 'error: POSTGRES_USER is set but POSTGRES_PASSWORD and IVORYSQL_PASSWORD are empty\n'
+		exit 1
+	fi
+
+	printf 'Creating HighgoBase compatibility role "%s" (superuser)\n' "$role"
+	IVORYSQL_DB= docker_process_sql --dbname postgres \
+		--set role="$role" --set password="$password" <<-'EOSQL'
+			SELECT format('CREATE ROLE %I LOGIN SUPERUSER PASSWORD %L', :'role', :'password')
+			WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'role');
+			\gexec
+			SELECT format('ALTER ROLE %I WITH LOGIN SUPERUSER PASSWORD %L', :'role', :'password');
+			\gexec
+		EOSQL
+}
+
 # Loads various settings that are used elsewhere in the script
 # This should be called before any other functions
 docker_setup_env() {
@@ -284,13 +315,10 @@ docker_setup_env() {
 	# HighgoBase uses the conventional POSTGRES_* variables for every database
 	# backend. Keep accepting the native IVORYSQL_* names as well.
 	file_env 'POSTGRES_PASSWORD'
-	file_env 'POSTGRES_USER'
+	file_env 'POSTGRES_USER' 'postgres'
 	file_env 'POSTGRES_DB'
 	if [ -z "${IVORYSQL_PASSWORD:-}" ] && [ -n "${POSTGRES_PASSWORD:-}" ]; then
 		export IVORYSQL_PASSWORD="$POSTGRES_PASSWORD"
-	fi
-	if [ -z "${IVORYSQL_USER:-}" ] && [ -n "${POSTGRES_USER:-}" ]; then
-		export IVORYSQL_USER="$POSTGRES_USER"
 	fi
 	if [ -z "${IVORYSQL_DB:-}" ] && [ -n "${POSTGRES_DB:-}" ]; then
 		export IVORYSQL_DB="$POSTGRES_DB"
@@ -298,7 +326,7 @@ docker_setup_env() {
 
 	file_env 'IVORYSQL_PASSWORD'
 
-	file_env 'IVORYSQL_USER' 'ivorysql'
+	file_env 'IVORYSQL_USER' "${IVORYSQL_NATIVE_USER:-ivorysql}"
 	file_env 'IVORYSQL_DB' "$IVORYSQL_USER"
 	file_env 'POSTGRES_INITDB_ARGS'
 	: "${POSTGRES_HOST_AUTH_METHOD:=}"
@@ -414,6 +442,7 @@ _main() {
 			docker_temp_server_start "$@"
 
 			docker_setup_db
+			docker_setup_compat_role
 			docker_process_init_files /docker-entrypoint-initdb.d/*
 
 			docker_temp_server_stop

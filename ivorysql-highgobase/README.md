@@ -64,6 +64,39 @@ download is now required when `INSTALL_ORACLE_CLIENT=true`; if Oracle is not
 reachable, disable it explicitly and `oracle_fdw` will be omitted from the
 image.
 
+## Database roles
+
+The image follows the HGDB two-role initialization model. It keeps the native
+IvorySQL superuser `ivorysql` and also creates the HighgoBase platform
+superuser `postgres`. Both roles have `LOGIN` and `SUPERUSER` privileges and
+coexist in the same cluster.
+
+- `IVORYSQL_USER` selects the native superuser; this image defaults it through `IVORYSQL_NATIVE_USER=ivorysql`
+- `POSTGRES_USER` selects the platform compatibility superuser and defaults to `postgres`
+- Both roles use the same password by default; set `IVORYSQL_PASSWORD` and `POSTGRES_PASSWORD` separately if required
+- The Linux process user remains `ivorysql`; `postgres` is a database role, not another OS account
+
+`POSTGRES_USER` no longer replaces the native bootstrap user. Setting
+`POSTGRES_USER=ivorysql` is not required and does not disable the native role.
+If a legacy deployment still sets it to `ivorysql`, the entrypoint keeps that
+native role and also creates the `postgres` compatibility role.
+
+Verify the roles after the first initialization:
+
+```sql
+SELECT rolname, rolsuper, rolcanlogin
+FROM pg_roles
+WHERE rolname IN ('ivorysql', 'postgres')
+ORDER BY rolname;
+```
+
+An existing data directory is not re-initialized. Add a missing role once after
+upgrading the image:
+
+```sql
+CREATE ROLE postgres LOGIN SUPERUSER PASSWORD 'same-as-IVORYSQL_PASSWORD';
+```
+
 ## Source pins and extension versions
 
 All third-party extensions are compiled from source. The build does not

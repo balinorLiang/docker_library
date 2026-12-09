@@ -8,9 +8,11 @@ PATRONI_CONFIG_FILE="${PATRONI_CONFIG_FILE:-${PATRONICONF}/patroni.yml}"
 IVORYSQL_OS_USER="${IVORYSQL_OS_USER:-ivorysql}"
 POST_BOOTSTRAP_SCRIPT="${POST_BOOTSTRAP_SCRIPT:-/tmp/ivorysql-ha-post-bootstrap.sh}"
 
-IVORYSQL_USER="${PATRONI_SUPERUSER_USERNAME:-${IVORYSQL_SUPERUSER:-${IVORYSQL_USER:-${POSTGRES_USER:-ivorysql}}}}"
+IVORYSQL_NATIVE_USER="${IVORYSQL_NATIVE_USER:-ivorysql}"
+IVORYSQL_USER="${PATRONI_SUPERUSER_USERNAME:-${IVORYSQL_SUPERUSER:-${IVORYSQL_USER:-${IVORYSQL_NATIVE_USER}}}}"
 IVORYSQL_DB="${IVORYSQL_DB:-${IVORYSQL_DATABASE:-${POSTGRES_DB:-${IVORYSQL_USER}}}}"
-export IVORYSQL_USER IVORYSQL_DB
+POSTGRES_USER="${POSTGRES_USER:-postgres}"
+export IVORYSQL_NATIVE_USER IVORYSQL_USER IVORYSQL_DB POSTGRES_USER
 
 log() {
 	printf '[ivorysql-ha] %s\n' "$*"
@@ -56,6 +58,34 @@ if [ -z "${conninfo}" ]; then
 	echo "missing Patroni connection string" >&2
 	exit 1
 fi
+
+ensure_role() {
+	role="$1"
+	password="$2"
+	if [ -z "${role}" ] || [ "${role}" = "${IVORYSQL_USER:-}" ]; then
+		return 0
+	fi
+	if [ -z "${password}" ]; then
+		echo "missing password for compatibility role ${role}" >&2
+		exit 1
+	fi
+	echo "ensuring HighgoBase role ${role}"
+	psql -X "${conninfo}" -v ON_ERROR_STOP=1 \
+		--set role="${role}" --set password="${password}" <<'EOSQL'
+SELECT format('CREATE ROLE %I LOGIN SUPERUSER PASSWORD %L', :'role', :'password')
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'role');
+\gexec
+SELECT format('ALTER ROLE %I WITH LOGIN SUPERUSER PASSWORD %L', :'role', :'password');
+\gexec
+EOSQL
+}
+
+ensure_role "${IVORYSQL_NATIVE_USER}" "${IVORYSQL_PASSWORD:-${POSTGRES_PASSWORD:-}}"
+compat_role="${POSTGRES_USER:-postgres}"
+if [ "${compat_role}" = "${IVORYSQL_USER:-}" ]; then
+	compat_role='postgres'
+fi
+ensure_role "${compat_role}" "${POSTGRES_PASSWORD:-${IVORYSQL_PASSWORD:-}}"
 
 db="${IVORYSQL_DB:-}"
 case "${db}" in

@@ -52,6 +52,44 @@ bash build.sh --source-tar /path/to/hpedb.tar
 
 `oracle_fdw` 在构建时需要 Oracle Instant Client SDK，运行时需要客户端库。镜像默认从 Oracle 下载这两部分。当 `INSTALL_ORACLE_CLIENT=true` 时，该下载是必需步骤；如果无法访问 Oracle，请显式禁用，镜像中将不包含 `oracle_fdw`。
 
+## 数据库角色
+
+镜像沿用 HighgoBase 的双角色初始化模式：先保留 HPEDB/IvorySQL 原生超级用户
+`ivorysql`，再创建 HighgoBase 平台使用的兼容超级用户 `postgres`。两个角色
+都允许登录并具有超级用户权限，可以在同一个集群中同时使用。
+
+- `IVORYSQL_USER` 控制原生超级用户，默认值由 `IVORYSQL_NATIVE_USER` 提供，本镜像为 `ivorysql`
+- `POSTGRES_USER` 控制平台兼容超级用户，默认值为 `postgres`
+- 两个角色默认使用同一密码；如需分离密码，可分别设置 `IVORYSQL_PASSWORD` 和 `POSTGRES_PASSWORD`
+- 容器运行 PostgreSQL 进程的 Linux 用户仍是 `ivorysql`；`postgres` 是数据库角色，不是额外的 OS 用户
+
+不要用 `POSTGRES_USER=ivorysql` 来代替原生用户。新逻辑不会再把 `POSTGRES_USER`
+映射为初始化用户，`ivorysql` 和 `postgres` 会并存。
+即使旧部署仍设置 `POSTGRES_USER=ivorysql`，入口脚本也会保留原生 `ivorysql`，
+并补建 `postgres` 兼容角色。
+
+首次初始化后可以这样验证：
+
+```sql
+SELECT rolname, rolsuper, rolcanlogin
+FROM pg_roles
+WHERE rolname IN ('ivorysql', 'postgres')
+ORDER BY rolname;
+```
+
+已有的数据目录不会重新执行 `initdb`。旧 HPEDB 镜像可能只初始化了 `postgres`
+或 `highgo`，升级后需要先补建原生角色 `ivorysql`：
+
+```sql
+CREATE ROLE ivorysql LOGIN SUPERUSER PASSWORD '与 postgres 用户密码相同';
+```
+
+如果数据目录中已经有 `ivorysql`，则只需补建平台角色：
+
+```sql
+CREATE ROLE postgres LOGIN SUPERUSER PASSWORD '与原生超级用户密码相同';
+```
+
 ## Patroni 高可用镜像
 
 `patroni/` 在单机镜像之上叠加 Patroni 4.1.5，配置生成与启动逻辑与 `ivorysql-highgobase/patroni` 完全一致。
