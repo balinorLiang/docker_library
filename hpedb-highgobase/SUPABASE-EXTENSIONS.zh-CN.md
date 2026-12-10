@@ -28,7 +28,7 @@
 - `pg_hashids` 不需要加入 `shared_preload_libraries`，通过 `CREATE EXTENSION pg_hashids` 即可使用。
 - PGroonga 已包含在镜像中，版本为 4.1.0，使用独立的 `pgroonga` 索引访问方法，不与 `pg_search` 冲突，可以和 `pg_search` 共存。
 - 快照之外还有 `pg_textsearch`，镜像有意未包含它，因为它与 `pg_search` 注册相同的 `bm25` 访问方法。该扩展不在本次 64 项 Supabase 快照中。
-- HPEDB 使用 `--without-olicense` 构建，因此商业许可组件 `hg_misc` 和 `olicchk` 不在镜像中；这不影响本报告的 64 项扩展覆盖。
+- HPEDB 使用 `--with-olicense` 构建，镜像额外包含商业许可组件 `hg_misc` 和 `olicchk`；这不影响本报告的 64 项扩展覆盖。
 
 ## 已包含的扩展
 

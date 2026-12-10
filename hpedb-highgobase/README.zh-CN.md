@@ -129,7 +129,19 @@ docker run -d --name hpedb-ha \
 
 所有第三方扩展均从源码编译。构建过程不会安装 `postgresql-18-*` PGDG 包、Supabase `.deb` 文件或 ParadeDB `.deb` 文件。
 
-HPEDB 默认关闭 `olicense`，因此镜像不包含依赖商业许可服务的 `hg_misc`/`olicchk` 组件，保持与 `ivorysql-highgobase` 相同的开源扩展边界。
+HPEDB 使用 `--with-olicense`，链接源码包内自带的许可库（`dep/license/x86_64`），因此镜像同时包含 `hg_misc` contrib 模块和 `olicchk` 工具。许可库以静态方式链接，运行时不依赖额外的动态库。
+
+HPEDB 启动时读取 `<prefix>/license/olicense.dat`，没有有效许可文件就无法初始化或启动。按文档约定把许可文件只读外挂为 `license.dat`，入口脚本会自动复制成 HPEDB 需要的文件名：
+
+```bash
+docker run -d --name hpedb \
+  -v /path/to/license.dat:/var/local/ivorysql/ivorysql-5/license/license.dat:ro \
+  hpedb-highgobase:1.0.4
+```
+
+也可以直接挂载 `...:/var/local/ivorysql/ivorysql-5/license/olicense.dat:ro`，此时复制步骤为空操作。
+
+`olicchk -f /path/to/license.dat` 可打印许可文件中的授权信息，`olicchk --version` 输出 `olicchk DB V1.0.0`。
 
 - 机器可读的固定版本：`extensions.env`；附加组件固定版本位于 `build-extras.sh` 顶部
 - 便于阅读的版本表：[EXTENSIONS.md](EXTENSIONS.md)

@@ -8,8 +8,8 @@ use the pinned tags or commits in `extensions.env` and are built by
 
 The image runs HPEDB 1.0.4, which is based on IvorySQL 5.7 and PostgreSQL
 18.7. HPEDB's bundled `contrib` modules are built from the same source tree.
-HPEDB is configured with `--without-olicense`, so the commercially licensed
-`hg_misc` and `olicchk` components are not included.
+HPEDB is configured with `--with-olicense`, so the licensed `hg_misc` contrib
+module and the `olicchk` utility are included as well.
 
 Build parallelism is selected automatically by `build.sh`, and the Dockerfile
 uses BuildKit cache mounts for APT, rustup and Cargo artifacts. See
@@ -20,7 +20,7 @@ extension coverage.
 
 ## Extensions bundled with HPEDB 1.0.4
 
-The following 59 control-backed extensions are installed from the HPEDB 1.0.4
+The following 60 control-backed extensions are installed from the HPEDB 1.0.4
 source tree. Versions are taken from the corresponding `.control` files and are
 the values exposed by `pg_available_extensions.default_version`.
 
@@ -42,6 +42,7 @@ the values exposed by `pg_available_extensions.default_version`.
 | `file_fdw` | 1.0 |
 | `fuzzystrmatch` | 1.2 |
 | `gb18030_2022` | 1.0 |
+| `hg_misc` | 1.0 |
 | `hstore` | 1.8 |
 | `hstore_plperl` | 1.0 |
 | `hstore_plperlu` | 1.0 |
@@ -87,8 +88,9 @@ the values exposed by `pg_available_extensions.default_version`.
 | `xml2` | 1.2 |
 
 The built-in `plpgsql`, `plperl`, `plperlu`, `plpython3u`, `pltcl` and
-`pltclu` procedural languages are also installed. `hg_misc` is intentionally
-absent because HPEDB is built with `--without-olicense`.
+`pltclu` procedural languages are also installed. `hg_misc` is part of that
+list because HPEDB is built with `--with-olicense`; it exposes the license
+views from the mounted `license.dat`.
 
 HPEDB additionally installs these loadable modules without extension control
 files: `auth_delay`, `auto_explain`, `basebackup_to_shell`, `basic_archive`,

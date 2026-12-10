@@ -30,6 +30,26 @@ yaml_squote() {
 	printf "'%s'" "${value}"
 }
 
+# HPEDB opens <prefix>/license/olicense.dat and rejects symlinks, while the
+# documented mount point is <prefix>/license/license.dat. When only license.dat
+# is mounted, copy it to the name HPEDB expects. Mounting olicense.dat directly
+# keeps this a no-op.
+docker_prepare_license() {
+	local licdir="${IVORY_HOME}/license"
+	if [ ! -d "$licdir" ]; then
+		return 0
+	fi
+	if [ -f "$licdir/olicense.dat" ] && [ ! -L "$licdir/olicense.dat" ]; then
+		return 0
+	fi
+	if [ -f "$licdir/license.dat" ]; then
+		rm -f "$licdir/olicense.dat"
+		if ! cp "$licdir/license.dat" "$licdir/olicense.dat" 2>/dev/null; then
+			printf >&2 'warning: could not copy %s/license.dat to olicense.dat\n' "$licdir"
+		fi
+	fi
+}
+
 prepare_directories() {
 	local config_dir
 	config_dir="$(dirname "${PATRONI_CONFIG_FILE}")"
@@ -291,6 +311,7 @@ EOF
 
 prepare_kubernetes_env
 write_post_bootstrap_script
+docker_prepare_license
 
 if [ -f "${PATRONI_CONFIG_FILE}" ]; then
 	log "Using existing ${PATRONI_CONFIG_FILE}"

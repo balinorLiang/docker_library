@@ -161,9 +161,26 @@ All third-party extensions are compiled from source. The build does not
 install `postgresql-18-*` PGDG packages, Supabase `.deb` files or ParadeDB
 `.deb` files.
 
-HPEDB is built with `--without-olicense`, so the image excludes the
-commercially licensed `hg_misc`/`olicchk` components and keeps the same open
-extension boundary as `ivorysql-highgobase`.
+HPEDB is built with `--with-olicense` against the license library that ships
+inside the source archive (`dep/license/x86_64`), so the image also contains the
+`hg_misc` contrib module and the `olicchk` utility. The license library is
+linked statically; no extra shared library is needed at runtime.
+
+HPEDB opens `<prefix>/license/olicense.dat` when it starts and refuses to
+initialize or run without a valid file. Mount the license read-only under the
+documented `license.dat` name and the entrypoint copies it into place:
+
+```bash
+docker run -d --name hpedb \
+  -v /path/to/license.dat:/var/local/ivorysql/ivorysql-5/license/license.dat:ro \
+  hpedb-highgobase:1.0.4
+```
+
+Mounting `...:/var/local/ivorysql/ivorysql-5/license/olicense.dat:ro` directly
+works as well; the copy step is then a no-op.
+
+`olicchk -f /path/to/license.dat` prints the license fields that the build was
+authorized for, and `olicchk --version` reports `olicchk DB V1.0.0`.
 
 - Machine-readable pins: `extensions.env`; extra component pins live at the top of `build-extras.sh`
 - Human-readable version table: [EXTENSIONS.md](EXTENSIONS.md)

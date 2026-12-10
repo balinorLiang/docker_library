@@ -154,20 +154,29 @@ Dockerfile 将 `hpedb.tar` 复制到 `/tmp/hpedb.tar`，先完整解压到临时
 /var/local/ivorysql/ivorysql-5
 ```
 
-配置启用了 Tcl、Python、GSSAPI、PAM、LDAP、OpenSSL、libedit、e2fs UUID、OSSP UUID、XML、XSLT、Perl 和 ICU，并启用 `--enable-rpath`。HPEDB 专有参数为：
+配置启用了 Tcl、Python、GSSAPI、PAM、LDAP、OpenSSL、libedit、e2fs UUID、OSSP UUID、XML、XSLT、Perl 和 ICU，并启用 `--enable-rpath`。许可库通过 `--with-includes`/`--with-libraries` 指向源码包自带的 `dep/license/x86_64`，HPEDB 专有参数为：
 
 ```text
---without-olicense
+--with-includes=$PWD/dep/license/x86_64/include
+--with-libraries=$PWD/dep/license/x86_64/lib
+--with-olicense
 --with-hg_product_name=HPEDB
 --with-hg_major_version=V1
 --with-hg_extral_version=0-4-0-0000
 --with-hg_hgdb_version=V9.0
 ```
 
-`--without-olicense` 关闭商业许可组件，因此 `hg_misc` contrib 模块和 `src/bin/olicchk` 不会构建或安装。随后执行：
+源码包中的 `libolicense.so` 和 `libolicense.so.1` 是 Windows 打包时残留的文本占位文件，而 `libolicense.so.1.0.0` 只导出客户端接口，没有主进程调用的 `hg_load_server_license`。因此构建前删除这两个占位文件，让 `-lolicense` 解析为 `libolicense.a`；该静态库按 PIC 编译，既能链接可执行文件，也能链接 contrib 共享库。
+
+`--with-olicense` 打开商业许可组件：`contrib/hg_misc` 参与 contrib 构建，`src/bin/olicchk` 安装到 bin 目录，同时在安装目录下创建 `license/` 目录用于存放 `license.dat`。
+
+`src/bin/pg_upgrade` 的 `all` 目标还包含由 ANTLR4 生成的 `edb2highgo_sql_migrator`。构建阶段会安装 `default-jre-headless`，下载并校验 ANTLR 4.13.2 的 `antlr-4.13.2-complete.jar` 与 C++ runtime 源码，用 CMake 只构建静态库 `libantlr4-runtime.a`，然后执行：
 
 ```text
-make -j${BUILD_JOBS}
+make -j${BUILD_JOBS} \
+    ANTLR4_JAR=/opt/antlr4/antlr-4.13.2-complete.jar \
+    ANTLR4_RUNTIME_DIR=/opt/antlr4/cpp-runtime \
+    ANTLR4_RUNTIME_LIB=/opt/antlr4/cpp-runtime/dist/lib/libantlr4-runtime.a
 make install
 make -C contrib -j${BUILD_JOBS}
 make -C contrib install
@@ -591,7 +600,7 @@ WHERE name IN (
 ORDER BY name;
 ```
 
-版本应与 `EXTENSIONS.md` 中的 `Extension version` 列一致。启用 `INSTALL_ORACLE_CLIENT=false` 时，`oracle_fdw` 不出现属于预期行为。`hg_misc` 和 `olicchk` 也不应出现，因为镜像使用 `--without-olicense` 构建。
+版本应与 `EXTENSIONS.md` 中的 `Extension version` 列一致。启用 `INSTALL_ORACLE_CLIENT=false` 时，`oracle_fdw` 不出现属于预期行为。`hg_misc` 应作为扩展存在，`olicchk` 应能在 bin 目录中找到，因为镜像使用 `--with-olicense` 构建。
 
 检查 `pg_hashids` 的安装和基本编码/解码：
 
@@ -643,7 +652,7 @@ docker image inspect hpedb-highgobase-ha:1.0.4 \
 | Groonga 或 pgroonga 编译失败 | Groonga 需要递归拉取子模块；检查 GitHub 连通性以及 `libbz2-dev`、`libmsgpack-dev`、`libunistring-dev`、`libxxhash-dev` 是否安装 |
 | `pgbackrest version` 与固定版本不一致 | 检查 `build-extras.sh` 顶部的 `PGBACKREST_VERSION`，并确认 meson 检测到了 libssh2 |
 | `pgauditlogtofile` 加载时报未定义符号 | 说明重链接层未执行或链接库缺失；确认 Dockerfile 的 `SHLIB_LINK` 步骤执行成功 |
-| `hg_misc` 或 `olicchk` 不存在 | 这是预期行为；镜像使用 `--without-olicense` 构建 |
+| `hg_misc` 或 `olicchk` 不存在 | 说明 `--with-olicense` 未生效；确认源码包 `dep/license/x86_64` 存在且 configure 通过 |
 | `oracle_fdw` 不存在 | 通常是因为使用了 `INSTALL_ORACLE_CLIENT=false`；这是预期结果 |
 | HA 启动报 `ETCD_HOSTS is required` | 未提供 `ETCD_HOSTS` 或 `PATRONI_KUBERNETES_LABELS`；至少配置一种 DCS |
 | HA 启动报 `IVORYSQL_PASSWORD ... is required` | 未设置 `IVORYSQL_PASSWORD` 或 `PATRONI_SUPERUSER_PASSWORD` |

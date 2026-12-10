@@ -410,6 +410,27 @@ _pg_want_help() {
 	return 1
 }
 
+# HPEDB opens <prefix>/license/olicense.dat and rejects symlinks, while the
+# documented mount point is <prefix>/license/license.dat. When only license.dat
+# is mounted, copy it to the name HPEDB expects. Mounting olicense.dat directly
+# keeps this a no-op.
+docker_prepare_license() {
+	local prefix="${PG_PREFIX:-/var/local/ivorysql/ivorysql-5}"
+	local licdir="${prefix}/license"
+	if [ ! -d "$licdir" ]; then
+		return 0
+	fi
+	if [ -f "$licdir/olicense.dat" ] && [ ! -L "$licdir/olicense.dat" ]; then
+		return 0
+	fi
+	if [ -f "$licdir/license.dat" ]; then
+		rm -f "$licdir/olicense.dat"
+		if ! cp "$licdir/license.dat" "$licdir/olicense.dat" 2>/dev/null; then
+			printf >&2 'warning: could not copy %s/license.dat to olicense.dat\n' "$licdir"
+		fi
+	fi
+}
+
 _main() {
 	# if first arg looks like a flag, assume we want to run postgres server
 	if [ "${1:0:1}" = '-' ]; then
@@ -418,6 +439,7 @@ _main() {
 
 	if [ "$1" = 'postgres' ] && ! _pg_want_help "$@"; then
 		docker_setup_env
+		docker_prepare_license
 		# setup data directories and permissions (when run as root)
 		docker_create_db_directories
 		if [ "$(id -u)" = '0' ]; then
