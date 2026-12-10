@@ -268,7 +268,7 @@ docker_setup_db() {
 	fi
 }
 
-# HighgoBase compatibility role. IvorySQL and HPEDB keep their native bootstrap
+# HighgoBase compatibility role. IvorySQL keeps its native bootstrap
 # superuser (ivorysql), while the HighgoBase platform also requires the
 # conventional postgres role. Both roles therefore coexist in one cluster.
 docker_setup_compat_role() {

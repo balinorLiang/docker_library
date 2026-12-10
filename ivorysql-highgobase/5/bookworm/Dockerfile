@@ -1,9 +1,8 @@
-# HPEDB 1.0.4 HighgoBase standalone image.
+# IvorySQL 5.6 HighgoBase standalone image.
 #
-# HPEDB 1.0.4 is based on IvorySQL 5.7 / PostgreSQL 18.7. The source archive
-# is staged as hpedb.tar by build.sh from /d/IvorySQL/hpedb.tar unless
-# HPEDB_TAR overrides it. Every third-party extension is built from the pinned
-# source tag or commit in extensions.env, matching ivorysql-highgobase.
+# Every third-party extension is built from a pinned source tag or commit.
+# Version pins live in extensions.env; the human-readable table is
+# EXTENSIONS.md. The upstream docker_library/5 build files are untouched.
 
 FROM debian:bookworm-slim AS builder
 
@@ -98,7 +97,6 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
         tcl-dev \
         unzip \
         uuid-dev \
-        default-jre-headless \
         wget \
         xz-utils \
         zlib1g-dev
@@ -114,24 +112,12 @@ RUN --mount=type=cache,target=/usr/local/rustup/downloads,sharing=locked \
     curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
         | sh -s -- -y --profile minimal --default-toolchain "$RUST_VERSION"; \
     rustc --version; \
-    cargo --version; \
-    if [ "$USE_CHINA_MIRROR" = "true" ]; then \
-        # crates.io 在本环境 DNS 不稳定,国内构建改用 USTC sparse 镜像 \
-        mkdir -p "$CARGO_HOME"; \
-        printf '%s\n' \
-            '[source.crates-io]' \
-            'replace-with = "ustc"' \
-            '[source.ustc]' \
-            'registry = "sparse+https://mirrors.ustc.edu.cn/crates.io-index/"' \
-            > "$CARGO_HOME/config.toml"; \
-    fi
+    cargo --version
 
-ARG IVORY_VERSION=5.7
-ARG HPEDB_VERSION=1.0.4
+ARG IVORY_VERSION=5.6
 
 ENV IVORY_MAJOR=5 \
     IVORY_VERSION=$IVORY_VERSION \
-    HPEDB_VERSION=$HPEDB_VERSION \
     PG_PREFIX=/var/local/ivorysql/ivorysql-5
 
 RUN set -eux; \
@@ -140,46 +126,14 @@ RUN set -eux; \
     mkdir -p /var/local/ivorysql /usr/src/ivorysql /var/lib/ivorysql /docker-entrypoint-initdb.d; \
     chown -R ivorysql:ivorysql /var/local/ivorysql /usr/src/ivorysql /var/lib/ivorysql
 
-# HPEDB pg_upgrade ships an edb2highgo PL/SQL migrator generated with ANTLR4:
-# src/bin/pg_upgrade/Makefile requires ANTLR4_JAR plus an ANTLR4_RUNTIME_DIR
-# whose layout is <dir>/runtime/src (headers) and <dir>/dist/libantlr4-runtime.a
-# (prebuilt static runtime), both at version 4.13.2. Install a JRE, fetch the
-# tool jar and build the C++ runtime once here so the main build can pass both
-# locations to make.
 RUN set -eux; \
-    mkdir -p /opt/antlr4; \
-    curl -fsSL -o /opt/antlr4/antlr-4.13.2-complete.jar https://www.antlr.org/download/antlr-4.13.2-complete.jar; \
-    curl -fsSL -o /tmp/antlr4-runtime.zip https://www.antlr.org/download/antlr4-cpp-runtime-4.13.2-source.zip; \
-    unzip -q /tmp/antlr4-runtime.zip -d /opt/antlr4; \
-    rm -f /tmp/antlr4-runtime.zip; \
-    cmake -S /opt/antlr4 -B /opt/antlr4/build -DCMAKE_BUILD_TYPE=Release; \
-    cmake --build /opt/antlr4/build --target antlr4_static -j"$BUILD_JOBS"; \
-    mkdir -p /opt/antlr4/dist; \
-    install -m 0644 "$(find /opt/antlr4/build -name 'libantlr4-runtime.a' | head -1)" /opt/antlr4/dist/libantlr4-runtime.a; \
-    test -s /opt/antlr4/dist/libantlr4-runtime.a; \
-    ls -lh /opt/antlr4/dist/libantlr4-runtime.a /opt/antlr4/antlr-4.13.2-complete.jar
-
-# build.sh stages the caller-supplied HPEDB source archive in the build
-# context as hpedb.tar. Keep the archive and extraction step explicit so the
-# build remains reproducible and does not depend on a remote branch.
-COPY hpedb.tar /tmp/hpedb.tar
-RUN set -eux; \
-    mkdir -p /usr/src/hpedb; \
-    mkdir -p /tmp/hpedb-src; \
-    tar --extract --file /tmp/hpedb.tar --directory /tmp/hpedb-src; \
-    configure_path="$(find /tmp/hpedb-src -maxdepth 3 -type f -name configure -print -quit)"; \
-    if [ -z "$configure_path" ]; then \
-        echo "ERROR: configure not found in HPEDB source archive" >&2; \
-        exit 1; \
-    fi; \
-    src_dir="$(dirname "$configure_path")"; \
-    rmdir /usr/src/hpedb; \
-    mv "$src_dir" /usr/src/hpedb; \
-    rm -rf /tmp/hpedb.tar /tmp/hpedb-src; \
-    rm -rf /usr/src/hpedb/.git; \
-    cd /usr/src/hpedb; \
-    cr="$(printf '\r')"; \
-    find . -type f -print0 | xargs -0 grep -IlZ "$cr" | xargs -0 -r sed -i 's/\r$//'; \
+    curl --fail --location --show-error --silent --retry 5 --retry-connrefused \
+        "https://github.com/IvorySQL/IvorySQL/archive/refs/tags/IvorySQL_$IVORY_VERSION.tar.gz" \
+        -o /tmp/ivorysql.tar.gz; \
+    tar --extract --gzip --file /tmp/ivorysql.tar.gz \
+        --directory /usr/src/ivorysql --strip-components 1; \
+    rm -f /tmp/ivorysql.tar.gz; \
+    cd /usr/src/ivorysql; \
     ./configure \
         --prefix="$PG_PREFIX" \
         --enable-rpath \
@@ -195,15 +149,8 @@ RUN set -eux; \
         --with-libxml \
         --with-libxslt \
         --with-perl \
-        --with-icu \
-        --without-olicense \
-        --with-hg_product_name=HPEDB \
-        --with-hg_major_version=V1 \
-        --with-hg_extral_version=0-4-0-0000 \
-        --with-hg_hgdb_version=V9.0; \
-    make -j"$BUILD_JOBS" \
-        ANTLR4_JAR=/opt/antlr4/antlr-4.13.2-complete.jar \
-        ANTLR4_RUNTIME_DIR=/opt/antlr4; \
+        --with-icu; \
+    make -j"$BUILD_JOBS"; \
     make install; \
     make -C contrib -j"$BUILD_JOBS"; \
     make -C contrib install
@@ -265,7 +212,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     /usr/local/bin/build-extensions.sh rust-search
 # pgauditlogtofile's Makefile appends -lz/-llz4/-lzstd to PG_CFLAGS, which
 # never reaches the shared-library link line. PGDG servers export those
-# symbols because they are configured --with-lz4/--with-zstd; the HPEDB
+# symbols because they are configured --with-lz4/--with-zstd; the IvorySQL
 # server is not, so the module would fail to load with undefined
 # LZ4F_*/ZSTD_*/deflate symbols. Relink the module with the libraries
 # explicitly. This lives outside build-extensions.sh so the expensive
@@ -370,7 +317,7 @@ RUN set -eux; \
         if [ -d "/usr/share/$dir" ]; then cp -a "/usr/share/$dir" /opt/ivorysql/ext-share/; fi; \
     done
 
-RUN rm -rf /usr/src/hpedb /usr/local/share/doc /usr/local/share/man
+RUN rm -rf /usr/src/ivorysql /usr/local/share/doc /usr/local/share/man
 RUN chown -R ivorysql:ivorysql /var/local/ivorysql/ivorysql-$IVORY_MAJOR
 RUN wget -O /usr/local/bin/gosu "https://github.com/tianon/gosu/releases/download/1.11/gosu-$(dpkg --print-architecture)" \
     && chmod +x /usr/local/bin/gosu
@@ -379,12 +326,9 @@ FROM debian:bookworm-slim
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-ARG HPEDB_VERSION=1.0.4
-ARG IVORY_VERSION=5.7
-
-LABEL org.opencontainers.image.title="HPEDB HighgoBase" \
-      org.opencontainers.image.description="HPEDB 1.0.4 (IvorySQL 5.7 / PostgreSQL 18.7) in PostgreSQL mode with the HighgoBase source-built extension bundle" \
-      org.opencontainers.image.version="$HPEDB_VERSION" \
+LABEL org.opencontainers.image.title="IvorySQL HighgoBase" \
+      org.opencontainers.image.description="IvorySQL 5.6 in PostgreSQL mode with the HighgoBase source-built extension bundle" \
+      org.opencontainers.image.version="5.6" \
       org.opencontainers.image.vendor="HighgoBase" \
       com.highgobase.image.variant="standalone"
 
@@ -399,12 +343,11 @@ COPY --from=builder --chown=ivorysql:ivorysql /opt/ivorysql/ext-share /opt/ivory
 COPY --from=builder --chown=ivorysql:ivorysql /opt/ivorysql/oracle /opt/ivorysql/oracle
 COPY --from=builder --chown=ivorysql:ivorysql /usr/local/bin/gosu /usr/local/bin/gosu
 COPY --from=builder --chown=ivorysql:ivorysql /usr/local/bin/pgagent /usr/local/bin/pgagent
-COPY extensions.env /usr/local/share/hpedb-highgobase/extensions.env
-COPY EXTENSIONS.md /usr/local/share/hpedb-highgobase/EXTENSIONS.md
+COPY extensions.env /usr/local/share/ivorysql-highgobase/extensions.env
+COPY EXTENSIONS.md /usr/local/share/ivorysql-highgobase/EXTENSIONS.md
 
 ENV IVORY_MAJOR=5 \
-    IVORY_VERSION=$IVORY_VERSION \
-    HPEDB_VERSION=$HPEDB_VERSION \
+    IVORY_VERSION=5.6 \
     POSTGRES_INITDB_ARGS="--encoding=UTF8 --locale=C.UTF-8 --dbmode=pg" \
     IVORYSQL_NATIVE_USER=ivorysql \
     IVORYSQL_SHARED_PRELOAD_LIBRARIES="timescaledb,gb18030_2022,pg_stat_statements,pg_net,pgsodium,supabase_vault,pg_cron,pg_search,credcheck,pgaudit,pgauditlogtofile,pg_stat_kcache,pg_wait_sampling,pg_qualstats,pglogical,pg_hint_plan"
