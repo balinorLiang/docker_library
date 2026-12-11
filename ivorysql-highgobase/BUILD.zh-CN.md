@@ -159,7 +159,7 @@ make -C contrib install
 核心扩展按构建方式分为以下几类：
 
 - **PGXS**：大多数 C/C++ 扩展，执行 `make PG_CONFIG=<wrapper> USE_PGXS=1` 和 `make install`。
-- **Autoconf**：PostGIS、pointcloud 等，执行 `autogen.sh`、`configure`、`make`、`make install`。
+- **Autoconf**：PostGIS，执行 `autogen.sh`、`configure`、`make`、`make install`。
 - **CMake**：pgRouting、TimescaleDB、pgAgent。TimescaleDB 关闭回归测试、告警即错误和遥测；pgAgent 使用 `PG_EXTENSION=ON`，同时生成调度器二进制和 SQL 扩展。
 - **Rust/pgrx**：`pg_graphql`、`pg_jsonschema`、`wrappers`、`pg_search`。
 

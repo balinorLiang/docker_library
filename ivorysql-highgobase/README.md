@@ -149,13 +149,13 @@ HighgoBase:
 - Spatial and analytics: `postgis`, `address_standardizer`,
   `address_standardizer_data_us`, `postgis_raster`, `postgis_topology`,
   `postgis_sfcgal`, `postgis_tiger_geocoder`, `pgrouting`, `timescaledb`,
-  `age`, `pg_sphere`, `pointcloud`
+  `age`
 - Language runtimes: `plperl`, `plperlu`, `plpython3u`, `pltcl`, `pltclu`,
   `gb18030_2022`
 - Operations: `pgaudit`, `pgauditlogtofile`, `credcheck`, `pg_hint_plan`,
-  `pg_stat_kcache`, `pg_wait_sampling`, `pg_qualstats`, `pg_track_settings`,
-  `pglogical`, `pg_repack`, `hypopg`, `plpgsql_check`, `pgtap`, `oracle_fdw`,
-  `http`, plus the `wal2json` logical decoding output plugin
+  `pg_wait_sampling`, `pg_track_settings`, `pg_repack`, `hypopg`,
+  `plpgsql_check`, `pgtap`, `oracle_fdw`, `http`, plus the `wal2json` logical
+  decoding output plugin
 
 The image also ships operational tooling: `pgbackrest` (built from source
 against the IvorySQL libpq; the Debian package is too old for PostgreSQL 18),

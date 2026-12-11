@@ -165,21 +165,6 @@ build_postgis() {
 	popd >/dev/null
 }
 
-build_pointcloud() {
-	log "Building pointcloud $POINTCLOUD_VERSION"
-	clone_ref pointcloud https://github.com/pgpointcloud/pointcloud.git "v$POINTCLOUD_VERSION"
-	# pointcloud appends the short git hash to POINTCLOUD_VERSION when the
-	# checkout has .git metadata, which would produce an extension version
-	# such as "1.2.5 1a2b3c4". Remove .git so configure uses Version.config.
-	rm -rf "$SRC/pointcloud/.git"
-	pushd "$SRC/pointcloud" >/dev/null
-	./autogen.sh
-	./configure --prefix="$PG_PREFIX" --with-pgconfig="$PG_CONFIG"
-	make -j"$BUILD_JOBS"
-	make install
-	popd >/dev/null
-}
-
 build_pgrouting() {
 	log "Building pgRouting $PGROUTING_VERSION"
 	clone_ref pgrouting https://github.com/pgRouting/pgrouting.git "v$PGROUTING_VERSION"
@@ -308,23 +293,11 @@ build_pgxs credcheck "$SRC/credcheck"
 clone_ref pg_hint_plan https://github.com/ossc-db/pg_hint_plan.git "REL18_${PG_HINT_PLAN_VERSION//./_}"
 build_pgxs pg_hint_plan "$SRC/pg_hint_plan"
 
-clone_ref pg_qualstats https://github.com/powa-team/pg_qualstats.git "$PG_QUALSTATS_VERSION"
-build_pgxs pg_qualstats "$SRC/pg_qualstats"
-
-clone_ref pg_stat_kcache https://github.com/powa-team/pg_stat_kcache.git "REL${PG_STAT_KCACHE_VERSION//./_}"
-build_pgxs pg_stat_kcache "$SRC/pg_stat_kcache"
-
 clone_ref pg_track_settings https://github.com/rjuju/pg_track_settings.git "$PG_TRACK_SETTINGS_VERSION"
 build_pgxs pg_track_settings "$SRC/pg_track_settings"
 
 clone_ref pg_wait_sampling https://github.com/postgrespro/pg_wait_sampling.git "v$PG_WAIT_SAMPLING_VERSION"
 build_pgxs pg_wait_sampling "$SRC/pg_wait_sampling"
-
-clone_ref pglogical https://github.com/2ndQuadrant/pglogical.git "REL${PGLOGICAL_VERSION//./_}"
-build_pgxs pglogical "$SRC/pglogical"
-
-clone_ref pgsphere https://github.com/postgrespro/pgsphere.git "$PGSPHERE_VERSION"
-build_pgxs pg_sphere "$SRC/pgsphere"
 
 clone_ref pgtap https://github.com/theory/pgtap.git "v$PGTAP_VERSION"
 build_pgxs pgtap "$SRC/pgtap"
@@ -347,9 +320,6 @@ build_pgxs http "$SRC/http"
 clone_ref plpgsql_check https://github.com/okbob/plpgsql_check.git "v$PLPGSQL_CHECK_VERSION"
 build_pgxs plpgsql_check "$SRC/plpgsql_check"
 
-clone_ref plprofiler https://github.com/bigsql/plprofiler.git "REL${PLPROFILER_SOURCE_VERSION//./_}"
-build_pgxs plprofiler "$SRC/plprofiler"
-
 build_postgis
 
 clone_ref address_standardizer https://github.com/postgis/address_standardizer.git "v$ADDRESS_STANDARDIZER_SOURCE_VERSION"
@@ -359,7 +329,6 @@ clone_ref postgis_tiger_geocoder https://github.com/postgis/postgis_tiger_geocod
 build_pgxs postgis_tiger_geocoder "$SRC/postgis_tiger_geocoder"
 
 build_pgrouting
-build_pointcloud
 build_timescaledb
 build_age
 build_oracle_fdw
@@ -438,25 +407,19 @@ check_control postgis_tiger_geocoder "$TIGER_GEOCODER_EXT_VERSION"
 check_control pgrouting "$PGROUTING_EXT_VERSION"
 check_control timescaledb "$TIMESCALEDB_EXT_VERSION"
 check_control age "$AGE_EXT_VERSION"
-check_control pg_sphere "$PGSPHERE_EXT_VERSION"
-check_control pointcloud "$POINTCLOUD_EXT_VERSION"
 check_control pgtap "$PGTAP_EXT_VERSION"
 check_control pg_repack "$PG_REPACK_EXT_VERSION"
 check_control rum "$RUM_EXT_VERSION"
-check_control pglogical "$PGLOGICAL_EXT_VERSION"
 check_control pg_cron "$PG_CRON_EXT_VERSION"
 check_control pg_partman "$PG_PARTMAN_EXT_VERSION"
 check_control pgaudit "$PGAUDIT_EXT_VERSION"
 check_control pgauditlogtofile "$PGAUDITLOGTOFILE_EXT_VERSION"
 check_control credcheck "$CREDCHECK_EXT_VERSION"
 check_control pg_hint_plan "$PG_HINT_PLAN_EXT_VERSION"
-check_control pg_qualstats "$PG_QUALSTATS_EXT_VERSION"
-check_control pg_stat_kcache "$PG_STAT_KCACHE_EXT_VERSION"
 check_control pg_track_settings "$PG_TRACK_SETTINGS_EXT_VERSION"
 check_control pg_wait_sampling "$PG_WAIT_SAMPLING_EXT_VERSION"
 check_control hypopg "$HYPOPG_EXT_VERSION"
 check_control plpgsql_check "$PLPGSQL_CHECK_EXT_VERSION"
-check_control plprofiler "$PLPROFILER_EXT_VERSION"
 check_control vector "$PGVECTOR_EXT_VERSION"
 check_control http "$HTTP_EXT_VERSION"
 check_control pgagent "$PGAGENT_EXT_VERSION"

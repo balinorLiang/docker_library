@@ -456,6 +456,8 @@ DOCKER_BUILDKIT=1 docker build \
 
 该镜像安装 Patroni 4.1.5（`patroni[etcd3]`）、`urllib3<2` 以及 Debian 提供的 `python3-*` 依赖。入口脚本与 `ivorysql-highgobase/patroni` 完全一致。
 
+此外，镜像内 `$IVORY_HOME/bin/pg_ctl` 是一个参数规范化 shim（真身保留为 `pg_ctl.real`）：HPEDB 的 `pg_ctl` 采用严格 POSIX 参数解析，选项必须放在子命令之前，会拒绝 Patroni 的调用形式 `pg_ctl promote -D <datadir> -W`（报 `too many command-line arguments`），导致故障切换时永远无法升主、整个集群只读。shim 将 argv 重排为 `pg_ctl -D <datadir> -W promote` 后转调真身。上游 IvorySQL/PostgreSQL 的 `pg_ctl` 两种形式都接受，不需要该 shim。
+
 运行 HA 容器至少需要：
 
 ```bash
@@ -657,6 +659,7 @@ docker image inspect hpedb-highgobase-ha:1.0.4 \
 | HA 启动报 `ETCD_HOSTS is required` | 未提供 `ETCD_HOSTS` 或 `PATRONI_KUBERNETES_LABELS`；至少配置一种 DCS |
 | HA 启动报 `IVORYSQL_PASSWORD ... is required` | 未设置 `IVORYSQL_PASSWORD` 或 `PATRONI_SUPERUSER_PASSWORD` |
 | HA 启动报 `gosu is required` | 运行镜像缺少 `gosu`；应以 `hpedb-highgobase` 单机镜像作为基础镜像 |
+| 故障切换后数据库只读、平台服务报 `read-only transaction`，且主库 Patroni 日志反复刷 `promoted self to leader` | HPEDB 的 `pg_ctl` 拒绝 Patroni 的 `pg_ctl promote -D <dir> -W` 调用形式；确认使用的是含 `pg_ctl` shim 的 HA 镜像（真身为 `pg_ctl.real`），重建 `hpedb-highgobase-ha` 镜像并重建数据库容器 |
 
 ## 9. 相关文档
 

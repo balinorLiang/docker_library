@@ -148,7 +148,7 @@ write_patroni_config() {
 	local bin_dir="${PATRONI_POSTGRESQL_BIN_DIR:-${IVORY_HOME}/bin}"
 	local pgpass="${PATRONI_POSTGRESQL_PGPASS:-/tmp/.pgpass}"
 	local locale="${IVORYSQL_LOCALE:-C.UTF-8}"
-	local preload="${IVORYSQL_SHARED_PRELOAD_LIBRARIES:-timescaledb,gb18030_2022,pg_stat_statements,pg_net,pgsodium,supabase_vault,pg_cron,pg_search,credcheck,pgaudit,pgauditlogtofile,pg_stat_kcache,pg_wait_sampling,pg_qualstats,pglogical,pg_hint_plan}"
+	local preload="${IVORYSQL_SHARED_PRELOAD_LIBRARIES:-timescaledb,gb18030_2022,pg_stat_statements,pg_net,pgsodium,supabase_vault,pg_cron,pg_search,credcheck,pgaudit,pgauditlogtofile,pg_wait_sampling,pg_hint_plan}"
 	local password_encryption='scram-sha-256'
 	local log_level="${PATRONI_LOG_LEVEL:-INFO}"
 	local traceback_level="${PATRONI_TRACEBACK_LEVEL:-ERROR}"

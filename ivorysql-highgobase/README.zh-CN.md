@@ -111,9 +111,9 @@ docker save ivorysql-highgobase:5.6 -o images/ivorysql-highgobase-5.6.tar
 - Supabase：`pg_graphql`、`pg_net`、`pgsodium`、`supabase_vault`、`pg_jsonschema`、`wrappers`、`index_advisor`、`pgjwt`、`pg_hashids`
 - 队列与调度：`pgmq`、`pg_cron`、`pg_partman`；`pgagent` 二进制及 SQL 扩展
 - 搜索与向量：`pg_search`、`vector`、`vectorscale`（pgvectorscale DiskANN）、`pgroonga`、`pgroonga_database`、`pg_trgm`、`rum`
-- 空间与分析：`postgis`、`address_standardizer`、`address_standardizer_data_us`、`postgis_raster`、`postgis_topology`、`postgis_sfcgal`、`postgis_tiger_geocoder`、`pgrouting`、`timescaledb`、`age`、`pg_sphere`、`pointcloud`
+- 空间与分析：`postgis`、`address_standardizer`、`address_standardizer_data_us`、`postgis_raster`、`postgis_topology`、`postgis_sfcgal`、`postgis_tiger_geocoder`、`pgrouting`、`timescaledb`、`age`
 - 语言运行时：`plperl`、`plperlu`、`plpython3u`、`pltcl`、`pltclu`、`gb18030_2022`
-- 运维：`pgaudit`、`pgauditlogtofile`、`credcheck`、`pg_hint_plan`、`pg_stat_kcache`、`pg_wait_sampling`、`pg_qualstats`、`pg_track_settings`、`pglogical`、`pg_repack`、`hypopg`、`plpgsql_check`、`pgtap`、`oracle_fdw`、`http`，以及 `wal2json` 逻辑解码输出插件
+- 运维：`pgaudit`、`pgauditlogtofile`、`credcheck`、`pg_hint_plan`、`pg_wait_sampling`、`pg_track_settings`、`pg_repack`、`hypopg`、`plpgsql_check`、`pgtap`、`oracle_fdw`、`http`，以及 `wal2json` 逻辑解码输出插件
 
 镜像还包含运维工具：`pgbackrest`（基于 IvorySQL libpq 从源码构建；Debian 包对 PostgreSQL 18 过旧）、`sshd`/`ssh`（openssh-server/openssh-client），以及 Tcl 运行时和 `tcl-dev` 头文件。
 

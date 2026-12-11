@@ -62,6 +62,20 @@ RUN mkdir -p "$PGDATA" "$PATRONICONF" \
     && chmod 0700 "$PGDATA" \
     && chmod 0750 "$PATRONICONF"
 
+# HPEDB's pg_ctl requires options to precede the subcommand, but Patroni
+# invokes "pg_ctl promote -D <datadir> -W", so automatic failover can never
+# promote a replica (PostgreSQL stays in recovery and the whole cluster is
+# read-only). Keep the real binary as pg_ctl.real and install a normalizing
+# shim in its place; the shim reorders argv to
+# "pg_ctl -D <datadir> -W promote". IvorySQL/PostgreSQL pg_ctl accepts both
+# forms and does not need this shim.
+RUN set -eux; \
+    mv "$IVORY_HOME/bin/pg_ctl" "$IVORY_HOME/bin/pg_ctl.real"; \
+    chown ivorysql:ivorysql "$IVORY_HOME/bin/pg_ctl.real"
+COPY pg_ctl-shim.sh "$IVORY_HOME/bin/pg_ctl"
+RUN chmod 0755 "$IVORY_HOME/bin/pg_ctl" \
+    && chown ivorysql:ivorysql "$IVORY_HOME/bin/pg_ctl"
+
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod 0755 /usr/local/bin/docker-entrypoint.sh
 

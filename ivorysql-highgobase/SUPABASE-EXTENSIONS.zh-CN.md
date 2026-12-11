@@ -135,18 +135,12 @@
 | `vectorscale` | 0.9.1 | 0.9.1 | pgvectorscale DiskANN 向量索引扩展 |
 | `timescaledb` | 2.32.0 | 2.32.0 | 时序数据库扩展 |
 | `age` | 1.8.0-rc0 | 1.8.0 | Apache AGE 图数据库扩展 |
-| `pg_sphere` | 1.5.2 | 1.5.2 | 球面几何类型与函数 |
-| `pointcloud` | 1.2.5 | 1.2.5 | 点云数据类型 |
 | `oracle_fdw` | 2.9.0 | 1.2 | Oracle 外部数据包装器；构建时需要 Oracle Instant Client |
 | `pgagent` | 4.2.3 | 4.2 | 调度器二进制及 SQL 扩展 |
-| `pglogical` | 2.4.8 | 2.4.8 | 逻辑复制扩展 |
 | `credcheck` | 6.0 | 6.0.0 | 密码和凭据策略检查 |
 | `pg_hint_plan` | 1.8.1 | 1.8.1 | 执行计划提示 |
-| `pg_qualstats` | 2.1.4 | 2.1.4 | 谓词统计 |
-| `pg_stat_kcache` | 2.3.2 | 2.3.2 | 内核级统计 |
 | `pg_track_settings` | 2.1.2 | 2.1.2 | 参数变更跟踪 |
 | `pg_wait_sampling` | 1.1.11 | 1.1 | 等待事件采样 |
-| `plprofiler` | 4.2.5 | 4.2 | PL/pgSQL 性能分析 |
 | `pgauditlogtofile` | 1.8.7 | 1.8 | pgaudit 日志落盘 |
 | `wal2json` | 2.7 | 不适用 | 逻辑解码输出插件，不通过 `CREATE EXTENSION` 安装 |
 | `plperl`、`plperlu`、`plpython3u`、`pltcl`、`pltclu` | IvorySQL 5.6 | 1.0 | 过程语言扩展 |
