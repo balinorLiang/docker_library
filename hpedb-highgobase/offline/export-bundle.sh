@@ -7,6 +7,7 @@ OFFLINE_DIR="$ROOT_DIR/offline"
 NAME="$(basename "$ROOT_DIR")"
 VERSION="${VERSION:-1.0.4}"
 BASE_IMAGE="${BASE_IMAGE:-hpedb-highgobase-base:1.0.4}"
+RUNTIME_BASE_IMAGE="${RUNTIME_BASE_IMAGE:-hpedb-highgobase-runtime-base:1.0.4}"
 OUT="${1:-$OFFLINE_DIR/dist}"
 INCLUDE_IMAGES="${INCLUDE_IMAGES:-true}"
 INCLUDE_FINAL="${INCLUDE_FINAL:-false}"
@@ -22,7 +23,13 @@ mkdir -p "$OUT/images"
 if [[ "$INCLUDE_IMAGES" == "true" ]]; then
 	log "Saving base images"
 	docker image inspect "$BASE_IMAGE" >/dev/null 2>&1 || die "missing image: $BASE_IMAGE"
-	docker save "$BASE_IMAGE" -o "$OUT/images/$NAME-base-image.tar"
+	images=("$BASE_IMAGE")
+	if docker image inspect "$RUNTIME_BASE_IMAGE" >/dev/null 2>&1; then
+		images+=("$RUNTIME_BASE_IMAGE")
+	else
+		log "note: runtime base image $RUNTIME_BASE_IMAGE not found; saving only $BASE_IMAGE"
+	fi
+	docker save "${images[@]}" -o "$OUT/images/$NAME-base-image.tar"
 fi
 
 if [[ "$INCLUDE_FINAL" == "true" ]]; then

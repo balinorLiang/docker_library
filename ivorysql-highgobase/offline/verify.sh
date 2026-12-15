@@ -5,6 +5,7 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OFFLINE_DIR="$ROOT_DIR/offline"
 BASE_IMAGE="${BASE_IMAGE:-ivorysql-highgobase-base:5.6}"
+RUNTIME_BASE_IMAGE="${RUNTIME_BASE_IMAGE:-ivorysql-highgobase-runtime-base:5.6}"
 CHECK_BUILDX="${CHECK_BUILDX:-true}"
 
 log() { printf '\n==> %s\n' "$*"; }
@@ -73,13 +74,17 @@ if [[ "$CHECK_BUILDX" == "true" ]]; then
 	if [[ ! -s "$OFFLINE_DIR/vendor/SOURCES.tsv" ]]; then
 		log "Skipping docker buildx --check (offline/vendor is empty)"
 	elif ! docker image inspect "$BASE_IMAGE" >/dev/null 2>&1; then
-		log "Skipping docker buildx --check (base images are not built yet)"
+		log "Skipping docker buildx --check (base image is not built yet)"
 	else
+		if ! docker image inspect "$RUNTIME_BASE_IMAGE" >/dev/null 2>&1; then
+			log "note: $RUNTIME_BASE_IMAGE not found; checking with $BASE_IMAGE"
+			RUNTIME_BASE_IMAGE="$BASE_IMAGE"
+		fi
 		log "Running docker buildx --check"
 		docker buildx build --check \
 			-f "$OFFLINE_DIR/5/bookworm/Dockerfile" \
 			--build-arg "BUILD_BASE_IMAGE=$BASE_IMAGE" \
-			--build-arg "RUNTIME_BASE_IMAGE=$BASE_IMAGE" \
+			--build-arg "RUNTIME_BASE_IMAGE=$RUNTIME_BASE_IMAGE" \
 			--build-arg "IVORY_VERSION=$IVORYSQL_VERSION" \
 			"$ROOT_DIR"
 		docker buildx build --check \

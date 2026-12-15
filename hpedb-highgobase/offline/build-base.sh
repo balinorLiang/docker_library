@@ -11,6 +11,7 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OFFLINE_DIR="$ROOT_DIR/offline"
 BASE_IMAGE="${BASE_IMAGE:-hpedb-highgobase-base:1.0.4}"
+RUNTIME_BASE_IMAGE="${RUNTIME_BASE_IMAGE:-hpedb-highgobase-runtime-base:1.0.4}"
 GIT_BASE_URL="${GIT_BASE_URL:-https://github.com}"
 GIT_BASE_URL="${GIT_BASE_URL%/}"
 PATRONI_VERSION="${PATRONI_VERSION:-4.1.5}"
@@ -28,6 +29,7 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 log "Building base image $BASE_IMAGE (dependencies only, no project compile)"
 docker buildx build \
 	--network=host --allow=network.host --load --progress=plain \
+	--target toolchain \
 	-f "$OFFLINE_DIR/base/Dockerfile.toolchain" \
 	--build-arg "GIT_BASE_URL=$GIT_BASE_URL" \
 	--build-arg "PATRONI_VERSION=$PATRONI_VERSION" \
@@ -40,5 +42,15 @@ docker buildx build \
 	-t "$BASE_IMAGE" \
 	"$ROOT_DIR"
 
-log "Base image ready"
+log "Building runtime base image $RUNTIME_BASE_IMAGE"
+docker buildx build \
+	--load --progress=plain \
+	--target runtime \
+	-f "$OFFLINE_DIR/base/Dockerfile.toolchain" \
+	--build-arg "USE_CHINA_MIRROR=$USE_CHINA_MIRROR" \
+	-t "$RUNTIME_BASE_IMAGE" \
+	"$ROOT_DIR"
+
+log "Base images ready"
 docker image inspect "$BASE_IMAGE" --format '{{.RepoTags}} {{.Id}} {{.Size}}'
+docker image inspect "$RUNTIME_BASE_IMAGE" --format '{{.RepoTags}} {{.Id}} {{.Size}}'

@@ -89,13 +89,14 @@ while read -r name subdir features; do
 
 	(
 		cd "$dest/$subdir"
-		args=(fetch)
-		[ -z "$features" ] || args+=(--features "$features")
+		# `cargo fetch` does not accept --features. Cargo resolves the union of
+		# all workspace features (including optional dependencies) into Cargo.lock,
+		# and fetch downloads every package recorded in that lockfile.
 		lock_dir="$(dirname "$(cargo locate-project --workspace --message-format plain)")"
 		if [ -f "$lock_dir/Cargo.lock" ]; then
-			cargo "${args[@]}" --locked
+			cargo fetch --locked
 		else
-			cargo "${args[@]}"
+			cargo fetch
 		fi
 	)
 	rm -rf "$dest"

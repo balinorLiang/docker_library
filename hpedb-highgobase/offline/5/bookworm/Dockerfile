@@ -1,18 +1,21 @@
 # Offline HPEDB 1.0.4 HighgoBase image.
 #
-# Phase 1 (networked host): offline/build-base.sh produces the single base
-# image hpedb-highgobase-base:1.0.4 (toolchain + runtime libs + Cargo cache).
+# Phase 1 (networked host): offline/build-base.sh produces the toolchain base
+# image hpedb-highgobase-base:1.0.4 and the slim runtime base image
+# hpedb-highgobase-runtime-base:1.0.4.
 # Phase 2 (air-gapped host): this file, with --network=none, compiles HPEDB and
 # every extension from offline/vendor/<name>-<version>.tar.
 
 ARG BUILD_BASE_IMAGE=hpedb-highgobase-base:1.0.4
-ARG RUNTIME_BASE_IMAGE=hpedb-highgobase-base:1.0.4
+ARG RUNTIME_BASE_IMAGE=hpedb-highgobase-runtime-base:1.0.4
 
 FROM ${BUILD_BASE_IMAGE} AS builder
 
 ARG CARGO_NET_OFFLINE=true
+ARG RUST_VERSION=1.97.1
 ENV DEBIAN_FRONTEND=noninteractive \
     CARGO_NET_OFFLINE=$CARGO_NET_OFFLINE \
+    RUSTUP_TOOLCHAIN=$RUST_VERSION \
     VENDOR_DIR=/opt/vendor \
     IVORY_MAJOR=5 \
     PG_PREFIX=/var/local/ivorysql/ivorysql-5
@@ -222,6 +225,7 @@ COPY --from=builder --chown=ivorysql:ivorysql /opt/ivorysql/ext-share /opt/ivory
 COPY --from=builder --chown=ivorysql:ivorysql /opt/ivorysql/oracle /opt/ivorysql/oracle
 COPY --from=builder --chown=ivorysql:ivorysql /usr/local/bin/gosu /usr/local/bin/gosu
 COPY --from=builder --chown=ivorysql:ivorysql /usr/local/bin/pgagent /usr/local/bin/pgagent
+COPY --from=builder /opt/wheelhouse /opt/wheelhouse
 COPY extensions.env /usr/local/share/hpedb-highgobase/extensions.env
 COPY EXTENSIONS.md /usr/local/share/hpedb-highgobase/EXTENSIONS.md
 

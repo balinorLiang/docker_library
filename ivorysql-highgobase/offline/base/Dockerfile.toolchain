@@ -10,7 +10,7 @@
 #   offline/sources.tsv (pinned repos/refs), offline/crates.tsv
 #   offline/prefetch-crates.sh
 
-FROM debian:bookworm-slim
+FROM debian:bookworm-slim AS toolchain
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -28,7 +28,6 @@ RUN if [ "$USE_CHINA_MIRROR" = "true" ]; then \
     fi
 
 RUN set -eux; \
-    rm -f /etc/apt/apt.conf.d/docker-clean; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
         autoconf \
@@ -107,7 +106,7 @@ RUN set -eux; \
         wget \
         xz-utils \
         zlib1g-dev; \
-    rm -rf /var/lib/apt/lists/*
+    rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*
 
 # Runtime-only packages and tools the final images need.  The -dev packages
 # above pull most shared libraries already; these are the rest, so the
@@ -125,7 +124,7 @@ RUN set -eux; \
         python3-wheel \
         python3-yaml \
         tzdata; \
-    rm -rf /var/lib/apt/lists/*
+    rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*
 
 ENV RUSTUP_HOME=/usr/local/rustup \
     CARGO_HOME=/usr/local/cargo \
@@ -177,7 +176,8 @@ RUN set -eux; \
     for pgrx in "$PGRX_019_VERSION" "$PGRX_016_VERSION"; do \
         root="/opt/cargo-pgrx/$pgrx"; \
         cargo install cargo-pgrx --version "$pgrx" --locked --root "$root"; \
-    done
+    done; \
+    rm -rf /opt/ivorysql-cargo-target
 
 RUN set -eux; \
     wget -O /usr/local/bin/gosu "https://github.com/tianon/gosu/releases/download/1.11/gosu-$(dpkg --print-architecture)"; \
@@ -190,6 +190,7 @@ ARG GIT_BASE_URL=https://github.com
 COPY offline/prefetch-crates.sh offline/crates.tsv offline/sources.tsv /opt/ivorysql-base/
 RUN chmod +x /opt/ivorysql-base/prefetch-crates.sh
 RUN MODE=git GIT_BASE_URL="$GIT_BASE_URL" \
+    RUSTUP_TOOLCHAIN="$RUST_VERSION" \
     CRATES_TSV=/opt/ivorysql-base/crates.tsv \
     SOURCES_TSV=/opt/ivorysql-base/sources.tsv \
     /opt/ivorysql-base/prefetch-crates.sh
@@ -207,3 +208,77 @@ RUN set -eux; \
     id -u ivorysql >/dev/null 2>&1 || useradd -u 1000 -g ivorysql -d /var/local/ivorysql -s /bin/sh ivorysql; \
     mkdir -p /var/local/ivorysql /docker-entrypoint-initdb.d /var/run/postgresql; \
     chown -R ivorysql:ivorysql /var/local/ivorysql /var/run/postgresql
+
+# Minimal runtime base for the air-gapped final images.  Built online by
+# offline/build-base.sh (--target runtime) so offline builds never call apt-get.
+FROM debian:bookworm-slim AS runtime
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+ARG USE_CHINA_MIRROR=false
+RUN if [ "$USE_CHINA_MIRROR" = "true" ]; then \
+        sed -i 's/deb.debian.org/mirrors.ustc.edu.cn/g' /etc/apt/sources.list.d/debian.sources; \
+    fi
+
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends \
+        ca-certificates \
+        libaio1 \
+        libboost-date-time1.74.0 \
+        libboost-filesystem1.74.0 \
+        libboost-regex1.74.0 \
+        libboost-system1.74.0 \
+        libboost-thread1.74.0 \
+        libcurl4 \
+        libedit2 \
+        libevent-2.1-7 \
+        libgdal32 \
+        libgeos-c1v5 \
+        libgssapi-krb5-2 \
+        libicu72 \
+        libjson-c5 \
+        libkrb5-3 \
+        libldap-2.5-0 \
+        liblz4-1 \
+        libnsl2 \
+        libossp-uuid16 \
+        libpam0g \
+        libpcre2-8-0 \
+        libproj25 \
+        libprotobuf-c1 \
+        libreadline8 \
+        libsasl2-2 \
+        libselinux1 \
+        libsnappy1v5 \
+        libsodium23 \
+        libssl3 \
+        libstdc++6 \
+        libuuid1 \
+        libxml2 \
+        libxslt1.1 \
+        libzstd1 \
+        openssl \
+        openssh-client \
+        openssh-server \
+        perl \
+        python3 \
+        python3-dnspython \
+        python3-pip \
+        python3-psutil \
+        python3-psycopg2 \
+        python3-setuptools \
+        python3-wheel \
+        python3-yaml \
+        tcl \
+        tcl-dev \
+        tzdata; \
+    rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*
+
+RUN set -eux; \
+    getent group ivorysql >/dev/null || groupadd -g 1000 ivorysql; \
+    id -u ivorysql >/dev/null 2>&1 || useradd -u 1000 -g ivorysql -d /var/local/ivorysql -s /bin/sh ivorysql; \
+    mkdir -p /docker-entrypoint-initdb.d /var/run/postgresql; \
+    chown -R ivorysql:ivorysql /var/run/postgresql
+
+COPY --from=toolchain /usr/local/bin/gosu /usr/local/bin/gosu

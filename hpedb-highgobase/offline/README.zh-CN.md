@@ -8,13 +8,13 @@
 ```text
 offline/
 ├── prepare-sources.sh          # 内网侧：从内网 Git 生成 vendor/
-├── build-base.sh               # 联网侧：构建单一 base 镜像（只下载依赖）
+├── build-base.sh               # 联网侧：构建 base 工具链镜像 + 精简 runtime 镜像
 ├── build.sh                    # 断网侧：编译 standalone + patroni
 ├── export-bundle.sh            # 内网侧：打包源码和基础镜像，便于搬运
 ├── verify.sh                   # 结构校验，不执行完整编译
 ├── sources.conf                # 源 profile（internal/external）与基础 URL
 ├── sources.tsv                 # 插件仓库 + 分支/tag 清单
-├── base/Dockerfile.toolchain   # 唯一联网镜像（工具链 + 依赖预取 + 运行库）
+├── base/Dockerfile.toolchain   # 唯一联网 Dockerfile（toolchain + runtime 两个 target）
 ├── crates.tsv                  # 需要预取的 Rust 工作区与 features
 ├── prefetch-crates.sh          # 在 base 镜像里执行 cargo fetch（不编译）
 ├── 5/bookworm/Dockerfile       # 断网主镜像（编译数据库和插件）
@@ -88,9 +88,13 @@ cd hpedb-highgobase
 ./offline/export-bundle.sh
 ```
 
-产物：`hpedb-highgobase-base:1.0.4`，包含 Debian 构建与运行依赖、
-Rust 1.97.1、cargo-pgrx 0.19.2/0.16.1、ANTLR 4.13.2、Oracle Instant Client、
-gosu、全部 Rust 扩展的 Cargo 缓存、Patroni wheelhouse（`/opt/wheelhouse`）。
+产物：
+
+- `hpedb-highgobase-base:1.0.4`：联网编译底座，包含 Debian 构建依赖、
+  Rust 1.97.1、cargo-pgrx 0.19.2/0.16.1、ANTLR 4.13.2、Oracle Instant Client、
+  gosu、全部 Rust 扩展的 Cargo 缓存、Patroni wheelhouse（`/opt/wheelhouse`）。
+- `hpedb-highgobase-runtime-base:1.0.4`：精简运行时底座，仅包含运行库、
+  Python/pip、ivorysql 用户和 gosu，供最终业务镜像使用。
 
 说明：`cargo fetch` 需要各 Rust 仓库的 Cargo.lock，所以 base 构建会在 Docker
 里临时浅克隆 `sources.tsv` 中列出的 5 个 Rust 仓库（pg_graphql、
@@ -129,7 +133,7 @@ Patroni wheel 已随 base 镜像分发，默认不再构建（需要时用
 docker buildx build --network=none --load \
   -f offline/5/bookworm/Dockerfile \
   --build-arg BUILD_BASE_IMAGE=hpedb-highgobase-base:1.0.4 \
-  --build-arg RUNTIME_BASE_IMAGE=hpedb-highgobase-base:1.0.4 \
+  --build-arg RUNTIME_BASE_IMAGE=hpedb-highgobase-runtime-base:1.0.4 \
   -t hpedb-highgobase:1.0.4 .
 
 docker buildx build --network=none --load \
@@ -187,8 +191,11 @@ docker run --rm --entrypoint /bin/bash hpedb-highgobase-ha:1.0.4 \
 - Groonga 的 tarball 已包含子模块，不能换成普通浅克隆。
 - `cargo fetch` 只下载依赖；若某个 crate 的 build.rs 在编译期还要联网下载，
   断网构建会失败。升级插件后先在内网完整跑一次 `./offline/build.sh`。
-- base 镜像较大（apt 构建依赖 + Rust + Cargo 缓存 + wheelhouse），建议预留
-  30 GB 以上磁盘；最终镜像直接以 base 为基础，也会带上编译工具链。
+- base 工具链镜像包含 apt 构建依赖、Rust 和 Cargo 缓存（已清理 apt 包缓存、
+  pgrx 编译中间产物和重复 Rust 工具链），建议预留 30 GB 以上磁盘；最终业务
+  镜像基于独立的精简 runtime 镜像构建，不再携带编译工具链和 Cargo 缓存。
+  若目标机缺少 `hpedb-highgobase-runtime-base:1.0.4`，`build.sh` 会自动回退
+  使用 base 镜像。
 
 ## 7. 内网 Git 源
 

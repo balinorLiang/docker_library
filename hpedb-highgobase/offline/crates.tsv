@@ -2,7 +2,8 @@
 #
 # name<TAB>subdir<TAB>features
 #   subdir    path of the workspace inside the vendored tar (. = root)
-#   features  cargo features used by build-extensions.sh/build-extras.sh
+#   features  features used at build time (informational; cargo fetch resolves
+#             the whole workspace into Cargo.lock without a --features flag)
 #
 # offline/prefetch-crates.sh runs `cargo fetch` for each row, so the crates
 # land in $CARGO_HOME without compiling any project code.

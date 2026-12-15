@@ -7,6 +7,8 @@ OFFLINE_DIR="$ROOT_DIR/offline"
 IMAGE_NAME="${IMAGE_NAME:-ivorysql-highgobase}"
 VERSION="${VERSION:-5.6}"
 BASE_IMAGE="${BASE_IMAGE:-ivorysql-highgobase-base:5.6}"
+RUNTIME_BASE_IMAGE="${RUNTIME_BASE_IMAGE:-ivorysql-highgobase-runtime-base:5.6}"
+RUST_VERSION="${RUST_VERSION:-1.97.1}"
 BUILD_JOBS="${BUILD_JOBS:-$(nproc)}"
 CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}"
 INSTALL_ORACLE_CLIENT="${INSTALL_ORACLE_CLIENT:-true}"
@@ -19,6 +21,10 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
 [[ -s "$OFFLINE_DIR/vendor/SOURCES.tsv" ]] || die "missing offline/vendor/SOURCES.tsv"
 docker image inspect "$BASE_IMAGE" >/dev/null 2>&1 || die "missing base image $BASE_IMAGE"
+if ! docker image inspect "$RUNTIME_BASE_IMAGE" >/dev/null 2>&1; then
+	log "note: runtime base image $RUNTIME_BASE_IMAGE not found; using $BASE_IMAGE"
+	RUNTIME_BASE_IMAGE="$BASE_IMAGE"
+fi
 
 # shellcheck disable=SC1091
 source "$ROOT_DIR/extensions.env"
@@ -28,7 +34,8 @@ docker buildx build \
 	--network=none --load --progress=plain \
 	-f "$OFFLINE_DIR/5/bookworm/Dockerfile" \
 	--build-arg "BUILD_BASE_IMAGE=$BASE_IMAGE" \
-	--build-arg "RUNTIME_BASE_IMAGE=$BASE_IMAGE" \
+	--build-arg "RUNTIME_BASE_IMAGE=$RUNTIME_BASE_IMAGE" \
+	--build-arg "RUST_VERSION=$RUST_VERSION" \
 	--build-arg "IVORY_VERSION=$IVORYSQL_VERSION" \
 	--build-arg "BUILD_JOBS=$BUILD_JOBS" \
 	--build-arg "CARGO_BUILD_JOBS=$CARGO_BUILD_JOBS" \
