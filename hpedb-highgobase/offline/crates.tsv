@@ -1,0 +1,13 @@
+# Rust workspaces prefetched by the online base image.
+#
+# name<TAB>subdir<TAB>features
+#   subdir    path of the workspace inside the vendored tar (. = root)
+#   features  cargo features used by build-extensions.sh/build-extras.sh
+#
+# offline/prefetch-crates.sh runs `cargo fetch` for each row, so the crates
+# land in $CARGO_HOME without compiling any project code.
+pg_graphql	.	pg18
+pg_jsonschema	.	pg18
+wrappers	wrappers	pg18,all_fdws
+pg_search	pg_search	pg18
+pgvectorscale	pgvectorscale	pg18,build_parallel

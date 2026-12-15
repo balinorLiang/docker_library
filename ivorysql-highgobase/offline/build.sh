@@ -6,8 +6,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OFFLINE_DIR="$ROOT_DIR/offline"
 IMAGE_NAME="${IMAGE_NAME:-ivorysql-highgobase}"
 VERSION="${VERSION:-5.6}"
-BUILD_BASE="${BUILD_BASE:-ivorysql-highgobase-build-base:5.6}"
-RUNTIME_BASE="${RUNTIME_BASE:-ivorysql-highgobase-runtime-base:5.6}"
+BASE_IMAGE="${BASE_IMAGE:-ivorysql-highgobase-base:5.6}"
 BUILD_JOBS="${BUILD_JOBS:-$(nproc)}"
 CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}"
 INSTALL_ORACLE_CLIENT="${INSTALL_ORACLE_CLIENT:-true}"
@@ -20,8 +19,7 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
 [[ -s "$OFFLINE_DIR/vendor/SOURCES.tsv" ]] || die "missing offline/vendor/SOURCES.tsv"
 [[ -d "$OFFLINE_DIR/vendor/wheels" ]] || die "missing offline/vendor/wheels"
-docker image inspect "$BUILD_BASE" >/dev/null 2>&1 || die "missing base image $BUILD_BASE"
-docker image inspect "$RUNTIME_BASE" >/dev/null 2>&1 || die "missing base image $RUNTIME_BASE"
+docker image inspect "$BASE_IMAGE" >/dev/null 2>&1 || die "missing base image $BASE_IMAGE"
 
 # shellcheck disable=SC1091
 source "$ROOT_DIR/extensions.env"
@@ -30,8 +28,8 @@ log "Building $IMAGE_NAME:$TAG (offline)"
 docker buildx build \
 	--network=none --load --progress=plain \
 	-f "$OFFLINE_DIR/5/bookworm/Dockerfile" \
-	--build-arg "BUILD_BASE_IMAGE=$BUILD_BASE" \
-	--build-arg "RUNTIME_BASE_IMAGE=$RUNTIME_BASE" \
+	--build-arg "BUILD_BASE_IMAGE=$BASE_IMAGE" \
+	--build-arg "RUNTIME_BASE_IMAGE=$BASE_IMAGE" \
 	--build-arg "IVORY_VERSION=$IVORYSQL_VERSION" \
 	--build-arg "BUILD_JOBS=$BUILD_JOBS" \
 	--build-arg "CARGO_BUILD_JOBS=$CARGO_BUILD_JOBS" \

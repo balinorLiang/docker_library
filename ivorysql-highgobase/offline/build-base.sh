@@ -1,24 +1,20 @@
 #!/usr/bin/env bash
-# Online-only: build the toolchain, warm builder and runtime base images.
+# Online phase: build the single base image.
 #
-# This phase is the only one allowed to reach the network.  It never fetches
-# project sources: IvorySQL and every extension are compiled from
-# offline/vendor/<name>-<version>.tar produced by the manual source step.
-# The warm builder image bakes the Cargo registry/target caches into image
-# layers so the air-gapped phase can run with CARGO_NET_OFFLINE=true.
+# This is the only phase allowed to reach the network.  It installs the apt
+# packages, Rust, the Oracle Instant Client, gosu and cargo-pgrx, then runs
+# `cargo fetch` for every Rust extension.  It never fetches project sources
+# and never compiles project code: offline/build.sh does that from
+# offline/vendor with --network=none.
 set -Eeuo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OFFLINE_DIR="$ROOT_DIR/offline"
-TOOLCHAIN="${TOOLCHAIN:-ivorysql-highgobase-toolchain:5.6}"
-BUILD_BASE="${BUILD_BASE:-ivorysql-highgobase-build-base:5.6}"
-RUNTIME_BASE="${RUNTIME_BASE:-ivorysql-highgobase-runtime-base:5.6}"
+BASE_IMAGE="${BASE_IMAGE:-ivorysql-highgobase-base:5.6}"
 BUILD_JOBS="${BUILD_JOBS:-$(nproc)}"
-CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}"
 RUST_VERSION="${RUST_VERSION:-1.97.1}"
 INSTALL_ORACLE_CLIENT="${INSTALL_ORACLE_CLIENT:-true}"
 USE_CHINA_MIRROR="${USE_CHINA_MIRROR:-false}"
-TOOLCHAIN_ONLY="${TOOLCHAIN_ONLY:-false}"
 
 if [[ -f "$OFFLINE_DIR/sources.conf" ]]; then
 	# shellcheck disable=SC1091
@@ -31,7 +27,10 @@ source "$ROOT_DIR/extensions.env"
 log() { printf '\n==> %s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
-log "Building toolchain image $TOOLCHAIN"
+[[ -s "$OFFLINE_DIR/vendor/SOURCES.tsv" ]] || die "run the manual source step first (offline/vendor is empty)"
+[[ -d "$OFFLINE_DIR/vendor/wheels" ]] || die "missing offline/vendor/wheels (run the manual source step)"
+
+log "Building base image $BASE_IMAGE (online: dependencies only, no project compile)"
 docker buildx build \
 	--network=host --allow=network.host --load --progress=plain \
 	-f "$OFFLINE_DIR/base/Dockerfile.toolchain" \
@@ -41,45 +40,8 @@ docker buildx build \
 	--build-arg "RUST_VERSION=$RUST_VERSION" \
 	--build-arg "PGRX_019_VERSION=$PGRX_019_VERSION" \
 	--build-arg "PGRX_016_VERSION=$PGRX_016_VERSION" \
-	-t "$TOOLCHAIN" \
+	-t "$BASE_IMAGE" \
 	"$ROOT_DIR"
 
-if [[ "$TOOLCHAIN_ONLY" == "true" ]]; then
-	log "Toolchain image ready (TOOLCHAIN_ONLY=true)"
-	docker image inspect "$TOOLCHAIN" --format '{{.RepoTags}} {{.Id}} {{.Size}}'
-	exit 0
-fi
-
-[[ -s "$OFFLINE_DIR/vendor/SOURCES.tsv" ]] || die "run the manual source step first (offline/vendor is empty)"
-
-# Build the vendor-driven builder stage online once so the Cargo registry,
-# pgrx homes and target directories are part of the image filesystem.
-log "Warming $BUILD_BASE from offline/vendor"
-docker buildx build \
-	--network=host --allow=network.host --load --progress=plain \
-	--target builder \
-	-f "$OFFLINE_DIR/5/bookworm/Dockerfile" \
-	--build-arg "BUILD_BASE_IMAGE=$TOOLCHAIN" \
-	--build-arg "RUNTIME_BASE_IMAGE=debian:bookworm-slim" \
-	--build-arg "CARGO_NET_OFFLINE=false" \
-	--build-arg "IVORY_VERSION=$IVORYSQL_VERSION" \
-	--build-arg "BUILD_JOBS=$BUILD_JOBS" \
-	--build-arg "CARGO_BUILD_JOBS=$CARGO_BUILD_JOBS" \
-	--build-arg "PGRX_019_VERSION=$PGRX_019_VERSION" \
-	--build-arg "PGRX_016_VERSION=$PGRX_016_VERSION" \
-	--build-arg "INSTALL_ORACLE_CLIENT=$INSTALL_ORACLE_CLIENT" \
-	-t "$BUILD_BASE" \
-	"$ROOT_DIR"
-
-log "Building $RUNTIME_BASE"
-docker buildx build \
-	--load \
-	-f "$OFFLINE_DIR/base/Dockerfile.runtime" \
-	--build-arg "BUILDER_IMAGE=$TOOLCHAIN" \
-	-t "$RUNTIME_BASE" \
-	"$OFFLINE_DIR/base"
-
-log "Base images ready"
-docker image inspect "$TOOLCHAIN" --format '{{.RepoTags}} {{.Id}} {{.Size}}'
-docker image inspect "$BUILD_BASE" --format '{{.RepoTags}} {{.Id}} {{.Size}}'
-docker image inspect "$RUNTIME_BASE" --format '{{.RepoTags}} {{.Id}} {{.Size}}'
+log "Base image ready"
+docker image inspect "$BASE_IMAGE" --format '{{.RepoTags}} {{.Id}} {{.Size}}'

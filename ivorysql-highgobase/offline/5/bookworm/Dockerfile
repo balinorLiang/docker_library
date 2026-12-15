@@ -1,13 +1,12 @@
 # Offline IvorySQL 5.6 HighgoBase image.
 #
-# Phase 1 (networked host): offline/build-base.sh produces
-#   ivorysql-highgobase-build-base:5.6   (toolchain + warm Cargo cache)
-#   ivorysql-highgobase-runtime-base:5.6 (runtime libs + Patroni deps)
+# Phase 1 (networked host): offline/build-base.sh produces the single base
+# image ivorysql-highgobase-base:5.6 (toolchain + runtime libs + Cargo cache).
 # Phase 2 (air-gapped host): this file, with --network=none, compiles IvorySQL
 # and every extension from offline/vendor/<name>-<version>.tar.
 
-ARG BUILD_BASE_IMAGE=ivorysql-highgobase-build-base:5.6
-ARG RUNTIME_BASE_IMAGE=ivorysql-highgobase-runtime-base:5.6
+ARG BUILD_BASE_IMAGE=ivorysql-highgobase-base:5.6
+ARG RUNTIME_BASE_IMAGE=ivorysql-highgobase-base:5.6
 
 FROM ${BUILD_BASE_IMAGE} AS builder
 
@@ -63,7 +62,7 @@ RUN --mount=type=bind,source=offline/vendor,target=/opt/vendor,ro \
 RUN set -eux; \
     if [ "$INSTALL_ORACLE_CLIENT" = "true" ]; then \
         test -f /opt/ivorysql/oracle/sdk/include/oci.h || { \
-            echo "ERROR: build-base was produced without Oracle Instant Client; rebuild it with INSTALL_ORACLE_CLIENT=true or set INSTALL_ORACLE_CLIENT=false" >&2; \
+            echo "ERROR: the base image was built without Oracle Instant Client; rebuild it with INSTALL_ORACLE_CLIENT=true or set INSTALL_ORACLE_CLIENT=false" >&2; \
             exit 1; \
         }; \
     fi
@@ -71,7 +70,7 @@ RUN set -eux; \
 RUN set -eux; \
     for pgrx in "$PGRX_019_VERSION" "$PGRX_016_VERSION"; do \
         test -x "/opt/cargo-pgrx/$pgrx/bin/cargo-pgrx" || { \
-            echo "ERROR: cargo-pgrx $pgrx is missing from the build-base image" >&2; \
+            echo "ERROR: cargo-pgrx $pgrx is missing from the base image" >&2; \
             exit 1; \
         }; \
     done

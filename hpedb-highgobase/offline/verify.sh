@@ -4,8 +4,7 @@ set -Eeuo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OFFLINE_DIR="$ROOT_DIR/offline"
-BUILD_BASE="${BUILD_BASE:-hpedb-highgobase-build-base:1.0.4}"
-RUNTIME_BASE="${RUNTIME_BASE:-hpedb-highgobase-runtime-base:1.0.4}"
+BASE_IMAGE="${BASE_IMAGE:-hpedb-highgobase-base:1.0.4}"
 CHECK_BUILDX="${CHECK_BUILDX:-true}"
 
 log() { printf '\n==> %s\n' "$*"; }
@@ -20,6 +19,7 @@ for f in \
 	"$ROOT_DIR/build-extras.sh" \
 	"$OFFLINE_DIR/prepare-sources.sh" \
 	"$OFFLINE_DIR/build-base.sh" \
+	"$OFFLINE_DIR/prefetch-crates.sh" \
 	"$OFFLINE_DIR/build.sh" \
 	"$OFFLINE_DIR/export-bundle.sh"; do
 	bash -n "$f"
@@ -30,10 +30,15 @@ log "Checking the online base-image stage"
 	|| die "missing offline/base/Dockerfile.toolchain"
 grep -q 'Dockerfile.toolchain' "$OFFLINE_DIR/build-base.sh" \
 	|| die "build-base.sh does not use Dockerfile.toolchain"
-grep -q -- '--target builder' "$OFFLINE_DIR/build-base.sh" \
-	|| die "build-base.sh does not warm the vendor-driven builder stage"
-if grep -q 'ROOT_DIR/5/bookworm/Dockerfile' "$OFFLINE_DIR/build-base.sh"; then
-	die "build-base.sh must not build the network-cloning Dockerfile"
+if grep -q -- '--target builder' "$OFFLINE_DIR/build-base.sh" || \
+   grep -q 'ROOT_DIR/5/bookworm/Dockerfile' "$OFFLINE_DIR/build-base.sh"; then
+	die "build-base.sh must only prepare dependencies, not compile project code"
+fi
+[[ -s "$OFFLINE_DIR/crates.tsv" ]] || die "missing offline/crates.tsv"
+grep -q 'prefetch-crates.sh' "$OFFLINE_DIR/base/Dockerfile.toolchain" \
+	|| die "base image does not prefetch crates"
+if grep -nE '^[[:space:]]*(\./configure|make[[:space:]])' "$OFFLINE_DIR/base/Dockerfile.toolchain"; then
+	die "base image must not compile HPEDB or extensions"
 fi
 
 log "Checking that prepare-sources.sh is manual only"
@@ -67,15 +72,14 @@ fi
 if [[ "$CHECK_BUILDX" == "true" ]]; then
 	if [[ ! -s "$OFFLINE_DIR/vendor/SOURCES.tsv" ]]; then
 		log "Skipping docker buildx --check (offline/vendor is empty)"
-	elif ! docker image inspect "$BUILD_BASE" >/dev/null 2>&1 || \
-	   ! docker image inspect "$RUNTIME_BASE" >/dev/null 2>&1; then
+	elif ! docker image inspect "$BASE_IMAGE" >/dev/null 2>&1; then
 		log "Skipping docker buildx --check (base images are not built yet)"
 	else
 		log "Running docker buildx --check"
 		docker buildx build --check \
 			-f "$OFFLINE_DIR/5/bookworm/Dockerfile" \
-			--build-arg "BUILD_BASE_IMAGE=$BUILD_BASE" \
-			--build-arg "RUNTIME_BASE_IMAGE=$RUNTIME_BASE" \
+			--build-arg "BUILD_BASE_IMAGE=$BASE_IMAGE" \
+			--build-arg "RUNTIME_BASE_IMAGE=$BASE_IMAGE" \
 			--build-arg "IVORY_VERSION=$IVORYSQL_VERSION" \
 			--build-arg "HPEDB_VERSION=$HPEDB_VERSION" \
 			"$ROOT_DIR"

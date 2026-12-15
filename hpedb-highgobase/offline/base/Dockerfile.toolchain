@@ -1,9 +1,15 @@
-# Online-only toolchain image for the offline HPEDB build.
+# Online-only base image for the offline HPEDB build.
 #
-# Nothing here downloads project sources.  It installs the Debian build
-# dependencies, Rust, ANTLR, the Oracle Instant Client, gosu and cargo-pgrx so
-# that offline/5/bookworm/Dockerfile can compile HPEDB and every extension
-# from offline/vendor with --network=none.
+# This is the only image that touches the network.  It installs the Debian
+# build/runtime dependencies, Rust, ANTLR, the Oracle Instant Client, gosu and
+# cargo-pgrx, then prefetches every crate the Rust extensions need into
+# $CARGO_HOME.  It never compiles HPEDB or any extension: that happens in
+# offline/5/bookworm/Dockerfile with --network=none.
+#
+# Build inputs (context = repository root):
+#   offline/vendor/SOURCES.tsv and offline/vendor/<name>-<version>.tar
+#   offline/vendor/wheels (Patroni wheelhouse)
+#   offline/crates.tsv and offline/prefetch-crates.sh
 
 FROM debian:bookworm-slim
 
@@ -105,6 +111,24 @@ RUN set -eux; \
         zlib1g-dev; \
     rm -rf /var/lib/apt/lists/*
 
+# Runtime-only packages and tools the final images need.  The -dev packages
+# above pull most shared libraries already; these are the rest, so the
+# air-gapped Dockerfile never calls apt-get.
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends \
+        libevent-2.1-7 \
+        libnsl2 \
+        openssh-client \
+        openssh-server \
+        openssl \
+        python3-dnspython \
+        python3-psutil \
+        python3-wheel \
+        python3-yaml \
+        tzdata; \
+    rm -rf /var/lib/apt/lists/*
+
 ENV RUSTUP_HOME=/usr/local/rustup \
     CARGO_HOME=/usr/local/cargo \
     RUSTUP_DIST_SERVER=$RUSTUP_DIST_SERVER \
@@ -179,8 +203,8 @@ RUN set -eux; \
     fi; \
     rm -rf /tmp/oracle-client
 
-# Install cargo-pgrx into the image (no cache mounts) so the Cargo registry is
-# baked in and the air-gapped phase can run with CARGO_NET_OFFLINE=true.
+# Install cargo-pgrx into the image (no cache mounts) so the air-gapped phase
+# can run with CARGO_NET_OFFLINE=true.
 RUN set -eux; \
     export CARGO_TARGET_DIR=/opt/ivorysql-cargo-target; \
     for pgrx in "$PGRX_019_VERSION" "$PGRX_016_VERSION"; do \
@@ -191,3 +215,21 @@ RUN set -eux; \
 RUN set -eux; \
     wget -O /usr/local/bin/gosu "https://github.com/tianon/gosu/releases/download/1.11/gosu-$(dpkg --print-architecture)"; \
     chmod +x /usr/local/bin/gosu
+
+# Download-only crate prefetch.  No project code is compiled here: cargo only
+# resolves and stores every dependency of the Rust extensions in $CARGO_HOME.
+COPY offline/prefetch-crates.sh offline/crates.tsv /opt/ivorysql-base/
+RUN chmod +x /opt/ivorysql-base/prefetch-crates.sh
+RUN --mount=type=bind,source=offline/vendor,target=/opt/vendor,ro \
+    VENDOR_DIR=/opt/vendor CRATES_TSV=/opt/ivorysql-base/crates.tsv \
+    /opt/ivorysql-base/prefetch-crates.sh
+
+# Bake the Patroni wheelhouse into the image so the HA layer installs offline.
+RUN --mount=type=bind,source=offline/vendor/wheels,target=/opt/wheelhouse-src,ro \
+    mkdir -p /opt/wheelhouse && cp -a /opt/wheelhouse-src/. /opt/wheelhouse/
+
+RUN set -eux; \
+    getent group ivorysql >/dev/null || groupadd -g 1000 ivorysql; \
+    id -u ivorysql >/dev/null 2>&1 || useradd -u 1000 -g ivorysql -d /var/local/ivorysql -s /bin/sh ivorysql; \
+    mkdir -p /var/local/ivorysql /docker-entrypoint-initdb.d /var/run/postgresql; \
+    chown -R ivorysql:ivorysql /var/local/ivorysql /var/run/postgresql

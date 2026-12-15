@@ -17,10 +17,10 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PATRONICONF=/var/local/ivorysql/ivorysql-5/patroni \
     PATRONI_VERSION=${PATRONI_VERSION}
 
-RUN --mount=type=bind,source=offline/vendor/wheels,target=/opt/wheels,ro \
-    set -eux; \
+# The wheelhouse is baked into the base image by offline/build-base.sh.
+RUN set -eux; \
     PIP_BREAK_SYSTEM_PACKAGES=1 python3 -m pip install \
-        --no-index --find-links=/opt/wheels --no-cache-dir \
+        --no-index --find-links=/opt/wheelhouse --no-cache-dir \
         "urllib3<2" "patroni[etcd3]==${PATRONI_VERSION}"; \
     patroni --version; \
     python3 -c 'import etcd, patroni; print("Patroni etcd3 client OK")'
