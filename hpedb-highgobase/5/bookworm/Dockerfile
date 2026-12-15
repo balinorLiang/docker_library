@@ -152,6 +152,7 @@ RUN set -eux; \
 
 ARG IVORY_VERSION=5.7
 ARG HPEDB_VERSION=1.0.4
+ARG GIT_BASE_URL=http://192.168.95.7
 
 ENV IVORY_MAJOR=5 \
     IVORY_VERSION=$IVORY_VERSION \
@@ -297,7 +298,7 @@ RUN set -eux; \
     rm -rf "$src"; \
     git -c advice.detachedHead=false clone --depth 1 \
         --branch "v$(sed -n 's/^PGAUDITLOGTOFILE_SOURCE_VERSION=//p' /usr/local/bin/extensions.env)" \
-        https://github.com/fmbiete/pgauditlogtofile.git "$src"; \
+        "${GIT_BASE_URL%/}/fmbiete/pgauditlogtofile.git" "$src"; \
     make -C "$src" -j"${BUILD_JOBS:-2}" PG_CONFIG="$PG_PREFIX/bin/pg_config" USE_PGXS=1 \
         SHLIB_LINK="-lz -llz4 -lzstd"; \
     make -C "$src" install PG_CONFIG="$PG_PREFIX/bin/pg_config" USE_PGXS=1 \

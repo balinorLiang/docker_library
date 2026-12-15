@@ -28,6 +28,10 @@ PGBACKREST_VERSION="${PGBACKREST_VERSION:-2.60.1}"
 
 PG_PREFIX="${PG_PREFIX:-/var/local/ivorysql/ivorysql-5}"
 SRC="${EXT_SRC_DIR:-/usr/src/ivory-ext}"
+# Offline builds set VENDOR_DIR (see offline/README.zh-CN.md).
+VENDOR_DIR="${VENDOR_DIR:-}"
+GIT_BASE_URL="${GIT_BASE_URL:-http://192.168.95.7}"
+GIT_BASE_URL="${GIT_BASE_URL%/}"
 REAL_PG_CONFIG="${PG_CONFIG:-$PG_PREFIX/bin/pg_config}"
 if [ "$REAL_PG_CONFIG" = "$SRC/pg_config" ]; then
 	REAL_PG_CONFIG="$PG_PREFIX/bin/pg_config"
@@ -62,11 +66,57 @@ export PG_CONFIG
 log() { printf '\n==> %s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
+repo_url() {
+	local url="$1"
+	local path
+	case "$url" in
+		https://github.com/*)
+			path="${url#https://github.com/}"
+			path="${path%.git}"
+			printf '%s/%s.git\n' "$GIT_BASE_URL" "$path"
+			;;
+		*://*|/*)
+			printf '%s\n' "$url"
+			;;
+		*)
+			path="${url%.git}"
+			printf '%s/%s.git\n' "$GIT_BASE_URL" "$path"
+			;;
+	esac
+}
+
+git_clone() {
+	git -c advice.detachedHead=false \
+		-c "url.$GIT_BASE_URL/.insteadOf=https://github.com/" "$@"
+}
+
+vendor_extract() {
+	local name="$1"
+	local dest="$2"
+	local manifest="$VENDOR_DIR/SOURCES.tsv"
+	local archive
+
+	[ -f "$manifest" ] || die "vendor manifest not found: $manifest"
+	archive="$(awk -F'\t' -v n="$name" '$1 == n { print $2; exit }' "$manifest")"
+	[ -n "$archive" ] || die "no vendored source for $name in $manifest"
+	[ -f "$VENDOR_DIR/$archive" ] || die "vendored source missing: $VENDOR_DIR/$archive"
+
+	log "Extracting $name from vendor ($archive)"
+	rm -rf "$dest"
+	mkdir -p "$dest"
+	tar --extract --file "$VENDOR_DIR/$archive" --directory "$dest" --strip-components 1
+}
+
 clone_ref() {
 	local name="$1" url="$2" ref="$3" dest="$SRC/$1"
+	if [ -n "$VENDOR_DIR" ]; then
+		vendor_extract "$name" "$dest"
+		return 0
+	fi
+	url="$(repo_url "$url")"
 	log "Fetching $name ($ref)"
 	rm -rf "$dest"
-	git -c advice.detachedHead=false clone --depth 1 --branch "$ref" "$url" "$dest"
+	git_clone clone --depth 1 --branch "$ref" "$url" "$dest"
 }
 
 build_pgrx() {
@@ -105,11 +155,17 @@ build_groonga() {
 	log "Building Groonga $GROONGA_VERSION"
 	# groonga keeps onigmo and other vendors as git submodules, so a plain
 	# shallow clone cannot build.
-	log "Fetching groonga (v$GROONGA_VERSION)"
-	rm -rf "$SRC/groonga"
-	git -c advice.detachedHead=false clone --depth 1 \
-		--recurse-submodules --shallow-submodules \
-		--branch "v$GROONGA_VERSION" https://github.com/groonga/groonga.git "$SRC/groonga"
+	if [ -n "$VENDOR_DIR" ]; then
+		vendor_extract groonga "$SRC/groonga"
+	else
+		log "Fetching groonga (v$GROONGA_VERSION)"
+		rm -rf "$SRC/groonga"
+		groonga_url="$(repo_url https://github.com/groonga/groonga.git)"
+		git_clone clone --depth 1 \
+			--recurse-submodules --shallow-submodules \
+			--branch "v$GROONGA_VERSION" "$groonga_url" "$SRC/groonga"
+	fi
+
 	cmake -S "$SRC/groonga" -B "$SRC/groonga/build" \
 		-DCMAKE_BUILD_TYPE=Release \
 		-DCMAKE_INSTALL_PREFIX="$PG_PREFIX" \

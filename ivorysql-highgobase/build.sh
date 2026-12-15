@@ -17,6 +17,8 @@ CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-auto}"
 RUST_VERSION="${RUST_VERSION:-1.97.1}"
 RUSTUP_DIST_SERVER="${RUSTUP_DIST_SERVER:-https://static.rust-lang.org}"
 RUSTUP_UPDATE_ROOT="${RUSTUP_UPDATE_ROOT:-https://static.rust-lang.org/rustup}"
+GIT_BASE_URL="${GIT_BASE_URL:-}"
+IVORYSQL_REF="${IVORYSQL_REF:-}"
 PLATFORM="${PLATFORM:-}"
 NO_CACHE="${NO_CACHE:-false}"
 SAVE_TAR="${SAVE_TAR:-}"
@@ -166,6 +168,10 @@ read_extensions_value() {
 	sed -n "s/^${name}=//p" "$ROOT_DIR/extensions.env" | tr -d '\r' | tail -n 1
 }
 
+GIT_BASE_URL="${GIT_BASE_URL:-$(source "$ROOT_DIR/extensions.env"; printf '%s' "$GIT_BASE_URL")}"
+GIT_BASE_URL="${GIT_BASE_URL:-http://192.168.95.7}"
+GIT_BASE_URL="${GIT_BASE_URL%/}"
+
 PGRX_019_VERSION="${PGRX_019_VERSION:-$(read_extensions_value PGRX_019_VERSION)}"
 PGRX_016_VERSION="${PGRX_016_VERSION:-$(read_extensions_value PGRX_016_VERSION)}"
 if [[ -z "$PGRX_019_VERSION" || -z "$PGRX_016_VERSION" ]]; then
@@ -188,6 +194,8 @@ args=(
 	--build-arg "RUST_VERSION=$RUST_VERSION"
 	--build-arg "RUSTUP_DIST_SERVER=$RUSTUP_DIST_SERVER"
 	--build-arg "RUSTUP_UPDATE_ROOT=$RUSTUP_UPDATE_ROOT"
+	--build-arg "GIT_BASE_URL=$GIT_BASE_URL"
+	--build-arg "IVORYSQL_REF=$IVORYSQL_REF"
 	-t "$IMAGE_NAME:$TAG"
 	-t "$IMAGE_NAME:$TAG-$VARIANT"
 	-t "$IMAGE_NAME:latest"

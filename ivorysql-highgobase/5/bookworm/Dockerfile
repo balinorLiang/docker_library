@@ -115,6 +115,8 @@ RUN --mount=type=cache,target=/usr/local/rustup/downloads,sharing=locked \
     cargo --version
 
 ARG IVORY_VERSION=5.6
+ARG IVORYSQL_REF=
+ARG GIT_BASE_URL=http://192.168.95.7
 
 ENV IVORY_MAJOR=5 \
     IVORY_VERSION=$IVORY_VERSION \
@@ -127,12 +129,11 @@ RUN set -eux; \
     chown -R ivorysql:ivorysql /var/local/ivorysql /usr/src/ivorysql /var/lib/ivorysql
 
 RUN set -eux; \
-    curl --fail --location --show-error --silent --retry 5 --retry-connrefused \
-        "https://github.com/IvorySQL/IvorySQL/archive/refs/tags/IvorySQL_$IVORY_VERSION.tar.gz" \
-        -o /tmp/ivorysql.tar.gz; \
-    tar --extract --gzip --file /tmp/ivorysql.tar.gz \
-        --directory /usr/src/ivorysql --strip-components 1; \
-    rm -f /tmp/ivorysql.tar.gz; \
+    ref="${IVORYSQL_REF:-IvorySQL_$IVORY_VERSION}"; \
+    repo="${GIT_BASE_URL%/}/IvorySQL/IvorySQL.git"; \
+    rm -rf /usr/src/ivorysql; \
+    git -c advice.detachedHead=false clone --depth 1 --branch "$ref" "$repo" /usr/src/ivorysql; \
+    rm -rf /usr/src/ivorysql/.git; \
     cd /usr/src/ivorysql; \
     ./configure \
         --prefix="$PG_PREFIX" \
@@ -222,7 +223,7 @@ RUN set -eux; \
     rm -rf "$src"; \
     git -c advice.detachedHead=false clone --depth 1 \
         --branch "v$(sed -n 's/^PGAUDITLOGTOFILE_SOURCE_VERSION=//p' /usr/local/bin/extensions.env)" \
-        https://github.com/fmbiete/pgauditlogtofile.git "$src"; \
+        "${GIT_BASE_URL%/}/fmbiete/pgauditlogtofile.git" "$src"; \
     make -C "$src" -j"${BUILD_JOBS:-2}" PG_CONFIG="$PG_PREFIX/bin/pg_config" USE_PGXS=1 \
         SHLIB_LINK="-lz -llz4 -lzstd"; \
     make -C "$src" install PG_CONFIG="$PG_PREFIX/bin/pg_config" USE_PGXS=1 \

@@ -10,6 +10,12 @@ source "$SCRIPT_DIR/extensions.env"
 
 PG_PREFIX="${PG_PREFIX:-/var/local/ivorysql/ivorysql-5}"
 SRC="${EXT_SRC_DIR:-/usr/src/ivory-ext}"
+# Offline builds set VENDOR_DIR to a directory containing <name>-<version>.tar
+# files plus a SOURCES.tsv manifest (see offline/README.zh-CN.md). When unset,
+# sources are cloned from GIT_BASE_URL.
+VENDOR_DIR="${VENDOR_DIR:-}"
+GIT_BASE_URL="${GIT_BASE_URL:-http://192.168.95.7}"
+GIT_BASE_URL="${GIT_BASE_URL%/}"
 REAL_PG_CONFIG="${PG_CONFIG:-$PG_PREFIX/bin/pg_config}"
 if [ "$REAL_PG_CONFIG" = "$SRC/pg_config" ]; then
 	REAL_PG_CONFIG="$PG_PREFIX/bin/pg_config"
@@ -65,9 +71,45 @@ die() {
 	exit 1
 }
 
-curl_get() {
-	curl --fail --location --show-error --silent \
-		--retry 5 --retry-delay 3 --retry-connrefused "$@"
+repo_url() {
+	local url="$1"
+	local path
+	case "$url" in
+		https://github.com/*)
+			path="${url#https://github.com/}"
+			path="${path%.git}"
+			printf '%s/%s.git\n' "$GIT_BASE_URL" "$path"
+			;;
+		*://*|/*)
+			printf '%s\n' "$url"
+			;;
+		*)
+			path="${url%.git}"
+			printf '%s/%s.git\n' "$GIT_BASE_URL" "$path"
+			;;
+	esac
+}
+
+git_clone() {
+	git -c advice.detachedHead=false \
+		-c "url.$GIT_BASE_URL/.insteadOf=https://github.com/" "$@"
+}
+
+vendor_extract() {
+	local name="$1"
+	local dest="$2"
+	local manifest="$VENDOR_DIR/SOURCES.tsv"
+	local archive
+
+	[ -f "$manifest" ] || die "vendor manifest not found: $manifest"
+	archive="$(awk -F'\t' -v n="$name" '$1 == n { print $2; exit }' "$manifest")"
+	[ -n "$archive" ] || die "no vendored source for $name in $manifest"
+	[ -f "$VENDOR_DIR/$archive" ] || die "vendored source missing: $VENDOR_DIR/$archive"
+
+	log "Extracting $name from vendor ($archive)"
+	rm -rf "$dest"
+	mkdir -p "$dest"
+	tar --extract --file "$VENDOR_DIR/$archive" --directory "$dest" --strip-components 1
 }
 
 clone_ref() {
@@ -76,23 +118,33 @@ clone_ref() {
 	local ref="$3"
 	local dest="$SRC/$name"
 
+	if [ -n "$VENDOR_DIR" ]; then
+		vendor_extract "$name" "$dest"
+		return 0
+	fi
+
+	url="$(repo_url "$url")"
 	log "Fetching $name ($ref)"
 	rm -rf "$dest"
-	git -c advice.detachedHead=false clone --depth 1 --branch "$ref" "$url" "$dest"
+	git_clone clone --depth 1 --branch "$ref" "$url" "$dest"
 }
 
-fetch_tarball() {
+fetch_commit() {
 	local name="$1"
-	local url="$2"
+	local repo="$2"
+	local ref="$3"
 	local dest="$SRC/$name"
-	local archive="$SRC/$name.tar.gz"
 
-	log "Fetching $name ($url)"
+	if [ -n "$VENDOR_DIR" ]; then
+		vendor_extract "$name" "$dest"
+		return 0
+	fi
+
+	repo="$(repo_url "$repo")"
+	log "Fetching $name ($ref) from $repo"
 	rm -rf "$dest"
-	mkdir -p "$dest"
-	curl_get "$url" -o "$archive"
-	tar --extract --gzip --file "$archive" --directory "$dest" --strip-components 1
-	rm -f "$archive"
+	git_clone clone --quiet "$repo" "$dest"
+	git -C "$dest" -c advice.detachedHead=false checkout --quiet "$ref"
 }
 
 build_pgxs() {
@@ -253,7 +305,7 @@ phase_core() {
 clone_ref pg_net https://github.com/supabase/pg_net.git "v$PG_NET_VERSION"
 build_pgxs pg_net "$SRC/pg_net" EXTVERSION="$PG_NET_VERSION"
 
-fetch_tarball pgsodium "https://github.com/michelp/pgsodium/archive/$PGSODIUM_REF.tar.gz"
+fetch_commit pgsodium "michelp/pgsodium" "$PGSODIUM_REF"
 build_pgxs pgsodium "$SRC/pgsodium"
 
 clone_ref vault https://github.com/supabase/vault.git "v$SUPABASE_VAULT_VERSION"
@@ -262,10 +314,10 @@ build_pgxs supabase_vault "$SRC/vault"
 clone_ref pgmq https://github.com/pgmq/pgmq.git "v$PGMQ_VERSION"
 build_pgxs pgmq "$SRC/pgmq/pgmq-extension"
 
-fetch_tarball pgjwt "https://github.com/michelp/pgjwt/archive/$PGJWT_REF.tar.gz"
+fetch_commit pgjwt "michelp/pgjwt" "$PGJWT_REF"
 build_pgxs pgjwt "$SRC/pgjwt"
 
-fetch_tarball pg_hashids "https://github.com/iCyberon/pg_hashids/archive/$PG_HASHIDS_REF.tar.gz"
+fetch_commit pg_hashids "iCyberon/pg_hashids" "$PG_HASHIDS_REF"
 build_pgxs pg_hashids "$SRC/pg_hashids"
 
 clone_ref hypopg https://github.com/hypopg/hypopg.git "$HYPOPG_VERSION"
