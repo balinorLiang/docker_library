@@ -17,9 +17,10 @@ cd docker_library/hpedb-highgobase
 bash build.sh
 ```
 
-> 内网/断网构建请使用 `offline/`：先手动执行 `offline/prepare-sources.sh` 生成
-> `offline/vendor/`，再执行 `offline/build-base.sh` 构建基础镜像（只下载依赖），最后在断网机上
-> 执行 `offline/build.sh`。详见 [offline/README.zh-CN.md](offline/README.zh-CN.md)。
+> 内网/断网构建请使用 `offline/`：先在联网机执行 `offline/build-base.sh` 构建
+> 基础镜像（只下载依赖），再到内网机执行 `offline/prepare-sources.sh` 拉取源码，
+> 最后执行 `offline/build.sh` 断网编译。详见
+> [offline/README.zh-CN.md](offline/README.zh-CN.md)。
 
 默认按顺序查找仓库目录、当前目录、`/d/IvorySQL`、`/mnt/d/IvorySQL`、`$HOME/IvorySQL`、`/data/IvorySQL`、`/opt/IvorySQL` 和 `/tmp` 下的 `hpedb.tar` 并校验 SHA-256；其他路径可用 `HPEDB_TAR` 或 `--source-tar` 指定。
 

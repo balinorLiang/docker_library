@@ -21,6 +21,7 @@ CONFIG="${SOURCE_CONFIG:-$OFFLINE_DIR/sources.tsv}"
 SETTINGS="${SOURCE_SETTINGS:-$OFFLINE_DIR/sources.conf}"
 CLEAN_VENDOR="${CLEAN_VENDOR:-true}"
 WHEELS_ONLY="${WHEELS_ONLY:-false}"
+BUILD_WHEELS="${BUILD_WHEELS:-false}"
 REBUILD_MANIFEST="${REBUILD_MANIFEST:-false}"
 CHECK_ONLY=false
 LIST_ONLY=false
@@ -54,6 +55,8 @@ Environment:
   SOURCE_SETTINGS    Alternative profile config path
   CLEAN_VENDOR       true (default) removes offline/vendor before downloading
   WHEELS_ONLY        true to rebuild only the Patroni wheelhouse
+  BUILD_WHEELS       true to also build the Patroni wheelhouse (default false;
+                     the base image already ships one)
   REBUILD_MANIFEST   true to rebuild SOURCES.tsv from existing tarballs
 EOF
 }
@@ -385,7 +388,8 @@ rm -rf "$WORK"
 if [ "$CLEAN_VENDOR" = "true" ]; then
 	rm -rf "$VENDOR"
 fi
-mkdir -p "$VENDOR" "$WORK" "$VENDOR/wheels"
+mkdir -p "$VENDOR" "$WORK"
+[ "$BUILD_WHEELS" != "true" ] || mkdir -p "$VENDOR/wheels"
 : > "$MANIFEST"
 
 while IFS='|' read -r name repo ref kind recursive version; do
@@ -397,7 +401,9 @@ while IFS='|' read -r name repo ref kind recursive version; do
 	esac
 done < "$LIST"
 
-build_wheels
+if [ "$BUILD_WHEELS" = "true" ]; then
+	build_wheels
+fi
 
 sort -t $'\t' -k1,1 -o "$MANIFEST" "$MANIFEST"
 rm -rf "$WORK"

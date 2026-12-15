@@ -14,7 +14,9 @@ INCLUDE_FINAL="${INCLUDE_FINAL:-false}"
 log() { printf '\n==> %s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
-[[ -s "$OFFLINE_DIR/vendor/SOURCES.tsv" ]] || die "run offline/prepare-sources.sh first"
+if [[ ! -s "$OFFLINE_DIR/vendor/SOURCES.tsv" ]]; then
+	log "note: offline/vendor is empty; the bundle will only carry the base image"
+fi
 mkdir -p "$OUT/images"
 
 if [[ "$INCLUDE_IMAGES" == "true" ]]; then

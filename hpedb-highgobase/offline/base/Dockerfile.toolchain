@@ -7,9 +7,8 @@
 # offline/5/bookworm/Dockerfile with --network=none.
 #
 # Build inputs (context = repository root):
-#   offline/vendor/SOURCES.tsv and offline/vendor/<name>-<version>.tar
-#   offline/vendor/wheels (Patroni wheelhouse)
-#   offline/crates.tsv and offline/prefetch-crates.sh
+#   offline/sources.tsv (pinned repos/refs), offline/crates.tsv
+#   offline/prefetch-crates.sh
 
 FROM debian:bookworm-slim
 
@@ -216,17 +215,24 @@ RUN set -eux; \
     wget -O /usr/local/bin/gosu "https://github.com/tianon/gosu/releases/download/1.11/gosu-$(dpkg --print-architecture)"; \
     chmod +x /usr/local/bin/gosu
 
-# Download-only crate prefetch.  No project code is compiled here: cargo only
-# resolves and stores every dependency of the Rust extensions in $CARGO_HOME.
-COPY offline/prefetch-crates.sh offline/crates.tsv /opt/ivorysql-base/
+# Download-only crate prefetch.  The manifests come straight from the pinned
+# repositories (sources.tsv); no project code is compiled and nothing is
+# written to offline/vendor.
+ARG GIT_BASE_URL=https://github.com
+COPY offline/prefetch-crates.sh offline/crates.tsv offline/sources.tsv /opt/ivorysql-base/
 RUN chmod +x /opt/ivorysql-base/prefetch-crates.sh
-RUN --mount=type=bind,source=offline/vendor,target=/opt/vendor,ro \
-    VENDOR_DIR=/opt/vendor CRATES_TSV=/opt/ivorysql-base/crates.tsv \
+RUN MODE=git GIT_BASE_URL="$GIT_BASE_URL" \
+    CRATES_TSV=/opt/ivorysql-base/crates.tsv \
+    SOURCES_TSV=/opt/ivorysql-base/sources.tsv \
     /opt/ivorysql-base/prefetch-crates.sh
 
-# Bake the Patroni wheelhouse into the image so the HA layer installs offline.
-RUN --mount=type=bind,source=offline/vendor/wheels,target=/opt/wheelhouse-src,ro \
-    mkdir -p /opt/wheelhouse && cp -a /opt/wheelhouse-src/. /opt/wheelhouse/
+# Patroni wheelhouse, downloaded here so the internal/air-gapped build needs no
+# PyPI index.
+ARG PATRONI_VERSION=4.1.5
+RUN set -eux; \
+    mkdir -p /opt/wheelhouse; \
+    PIP_BREAK_SYSTEM_PACKAGES=1 python3 -m pip download --no-cache-dir \
+        --dest /opt/wheelhouse "urllib3<2" "patroni[etcd3]==$PATRONI_VERSION"
 
 RUN set -eux; \
     getent group ivorysql >/dev/null || groupadd -g 1000 ivorysql; \

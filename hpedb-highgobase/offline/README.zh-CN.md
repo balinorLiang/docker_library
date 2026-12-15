@@ -22,7 +22,7 @@ offline/
 └── vendor/
     ├── <extension>-<version>.tar
     ├── SOURCES.tsv
-    └── wheels/                 # Patroni 及依赖的离线 wheel
+    └── wheels/                 # 可选：Patroni wheel（默认由 base 镜像提供）
 ```
 
 源码 tarball 统一命名为：
@@ -76,47 +76,33 @@ SOURCE_PROFILE=external bash build.sh
 profile 配置文件。分支/tag 在 `sources.tsv` 的 `ref` 列；
 主库可用 `HPEDB_REPO`/`HPEDB_REF` 覆盖 `hpedb` 行。
 
-## 2. 阶段一：联网构建机（只下载，不编译）
+## 2. 阶段一：联网构建机（第一步，只下载，不编译）
 
 ```bash
 cd hpedb-highgobase
 
-# HPEDB 主源码默认按 offline/sources.tsv 的 hpedb 行从内网 Git 获取。
-# 若内网分组/分支不同，覆盖它（或直接修改 sources.tsv）：
-# export HPEDB_REPO=IvorySQL/hpedb
-# export HPEDB_REF=v1.0.4
-
-# 先检查所有仓库和 ref 是否可达（只读，不下载）
-./offline/prepare-sources.sh --check
-
-# 1) 下载全部源码，生成 tarball、SOURCES.tsv 和 Patroni wheelhouse
-./offline/prepare-sources.sh
-
-# 2) 构建唯一的 base 镜像：apt/Rust/ANTLR/Oracle/gosu/cargo-pgrx + cargo fetch
+# 唯一的联网步骤：apt/Rust/ANTLR/Oracle/gosu/cargo-pgrx + Cargo crates + wheel
 ./offline/build-base.sh
 
-# 3) 可选：把源码和 base 镜像打成一个迁移包
+# 可选：把 base 镜像打包成迁移文件
 ./offline/export-bundle.sh
 ```
 
-联网阶段只访问：源码仓库、Debian apt、crates.io、PyPI、Oracle Instant Client、
-gosu 下载。它不编译 HPEDB，也不编译任何插件。产物：
+产物：`hpedb-highgobase-base:1.0.4`，包含 Debian 构建与运行依赖、
+Rust 1.97.1、cargo-pgrx 0.19.2/0.16.1、ANTLR 4.13.2、Oracle Instant Client、
+gosu、全部 Rust 扩展的 Cargo 缓存、Patroni wheelhouse（`/opt/wheelhouse`）。
 
-- `hpedb-highgobase-base:1.0.4`
-  Debian 构建与运行依赖、Rust 1.97.1、cargo-pgrx 0.19.2/0.16.1、
-  ANTLR 4.13.2、Oracle Instant Client、gosu、全部 Rust 扩展的 Cargo 缓存、
-  Patroni wheelhouse（`/opt/wheelhouse`）。
-- `offline/vendor/`：全部源码 tarball、`SOURCES.tsv`、`wheels/`。
-
-`cargo fetch` 由 `offline/prefetch-crates.sh` 按 `offline/crates.tsv` 执行，
-只下载 crates，不运行 build.rs、不编译项目源码。断网阶段使用默认的
-`CARGO_NET_OFFLINE=true`，HPEDB 主源码只从 `offline/vendor/hpedb-1.0.4.tar`
-读取。
+说明：`cargo fetch` 需要各 Rust 仓库的 Cargo.lock，所以 base 构建会在 Docker
+里临时浅克隆 `sources.tsv` 中列出的 5 个 Rust 仓库（pg_graphql、
+pg_jsonschema、wrappers、pg_search、pgvectorscale），解析完即删除；
+**不会**写入 `offline/vendor/`，联网机也不需要预先下载任何项目源码。
+`GIT_BASE_URL` 默认 `https://github.com`，可用环境变量覆盖。
 
 ## 3. 阶段二：无网络机器
 
-把整个 `hpedb-highgobase/` 目录（必须包含 `offline/vendor/`）和 base 镜像
-带到目标机。base 镜像可以用 `docker save/load` 或内网 registry 迁移。
+把整个 `hpedb-highgobase/` 目录和 base 镜像带到目标机。base 镜像可以用
+`docker save/load` 或内网 registry 迁移。内网机可以访问 `192.168.95.7`，
+但不能访问公网。
 
 ```bash
 # 如果使用迁移包
@@ -124,8 +110,18 @@ tar -xzf hpedb-highgobase-offline-src.tar.gz
 docker load -i images/hpedb-highgobase-base-image.tar
 
 cd hpedb-highgobase
+
+# 1) 从内网 Git 下载全部源码到 offline/vendor/
+#    HPEDB 主源码按 sources.tsv 的 hpedb 行获取，必要时用 HPEDB_REPO/HPEDB_REF 覆盖
+./offline/prepare-sources.sh
+
+# 2) 编译（强制 --network=none，只用 vendor 和 base 镜像）
 ./offline/build.sh
 ```
+
+`prepare-sources.sh` 默认 `CLEAN_VENDOR=true`，会先清空 vendor 再全量下载。
+Patroni wheel 已随 base 镜像分发，默认不再构建（需要时用
+`BUILD_WHEELS=true ./offline/prepare-sources.sh`）。
 
 核心命令等价于：
 
@@ -157,8 +153,8 @@ REBUILD_MANIFEST=true ./offline/prepare-sources.sh
 # 保留已有 vendor，只补充/更新源码
 CLEAN_VENDOR=false ./offline/prepare-sources.sh
 
-# 脚本会在缺少 `wheel` 包时自动执行 `pip install --user wheel`，然后构建
-`python-etcd`、`ydiff` 等纯 Python 包的 wheel。
+设置 `BUILD_WHEELS=true` 时，脚本会在缺少 `wheel` 包时自动执行
+`pip install --user wheel`，然后构建 Patroni 的离线 wheel。
 
 ## 5. 验证
 ```bash

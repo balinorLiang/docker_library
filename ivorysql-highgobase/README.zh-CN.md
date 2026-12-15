@@ -16,9 +16,10 @@ cd docker_library/ivorysql-highgobase
 bash build.sh
 ```
 
-> 内网/断网构建请使用 `offline/`：先手动执行 `offline/prepare-sources.sh` 生成
-> `offline/vendor/`，再执行 `offline/build-base.sh` 构建基础镜像（只下载依赖），最后在断网机上
-> 执行 `offline/build.sh`。详见 [offline/README.zh-CN.md](offline/README.zh-CN.md)。
+> 内网/断网构建请使用 `offline/`：先在联网机执行 `offline/build-base.sh` 构建
+> 基础镜像（只下载依赖），再到内网机执行 `offline/prepare-sources.sh` 拉取源码，
+> 最后执行 `offline/build.sh` 断网编译。详见
+> [offline/README.zh-CN.md](offline/README.zh-CN.md)。
 
 构建会生成本地标签：
 

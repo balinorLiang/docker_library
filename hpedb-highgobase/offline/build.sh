@@ -18,7 +18,6 @@ log() { printf '\n==> %s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
 [[ -s "$OFFLINE_DIR/vendor/SOURCES.tsv" ]] || die "missing offline/vendor/SOURCES.tsv"
-[[ -d "$OFFLINE_DIR/vendor/wheels" ]] || die "missing offline/vendor/wheels"
 docker image inspect "$BASE_IMAGE" >/dev/null 2>&1 || die "missing base image $BASE_IMAGE"
 
 # shellcheck disable=SC1091
