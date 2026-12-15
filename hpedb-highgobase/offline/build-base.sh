@@ -20,6 +20,11 @@ INSTALL_ORACLE_CLIENT="${INSTALL_ORACLE_CLIENT:-true}"
 USE_CHINA_MIRROR="${USE_CHINA_MIRROR:-false}"
 TOOLCHAIN_ONLY="${TOOLCHAIN_ONLY:-false}"
 
+if [[ -f "$OFFLINE_DIR/sources.conf" ]]; then
+	# shellcheck disable=SC1091
+	source "$OFFLINE_DIR/sources.conf"
+fi
+
 # shellcheck disable=SC1091
 source "$ROOT_DIR/extensions.env"
 

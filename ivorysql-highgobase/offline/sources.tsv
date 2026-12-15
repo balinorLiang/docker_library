@@ -1,7 +1,11 @@
 # Manual source manifest for prepare-sources.sh.
 # Format: name|repo|ref|kind|recursive|version
 #
-# repo      <group>/<project>, a full URL, or a local archive path for kind=tar
+# The URL base is chosen by offline/sources.conf (SOURCE_PROFILE=internal or
+# external).  Switch it per command with --profile or SOURCE_PROFILE.
+#
+# repo      full URL (used as-is), group/project (resolved against
+# GIT_BASE_URL), or a local archive path for kind=tar
 # ref       tag/branch for kind=git, commit SHA for kind=commit
 # kind      git | commit | tar
 # recursive 1 when submodules are required (groonga), otherwise 0

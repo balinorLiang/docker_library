@@ -18,23 +18,13 @@ VENDOR="$OFFLINE_DIR/vendor"
 WORK="$OFFLINE_DIR/.work"
 MANIFEST="$VENDOR/SOURCES.tsv"
 CONFIG="${SOURCE_CONFIG:-$OFFLINE_DIR/sources.tsv}"
+SETTINGS="${SOURCE_SETTINGS:-$OFFLINE_DIR/sources.conf}"
 CLEAN_VENDOR="${CLEAN_VENDOR:-true}"
 WHEELS_ONLY="${WHEELS_ONLY:-false}"
 REBUILD_MANIFEST="${REBUILD_MANIFEST:-false}"
 CHECK_ONLY=false
 LIST_ONLY=false
-GIT_BASE_URL="${GIT_BASE_URL:-http://192.168.95.7}"
-
-# shellcheck disable=SC1091
-source "$ROOT_DIR/extensions.env"
-GIT_BASE_URL="${GIT_BASE_URL%/}"
-
-PATRONI_VERSION="${PATRONI_VERSION:-4.1.5}"
-IVORYSQL_REF="${IVORYSQL_REF:-}"
-HPEDB_REPO="${HPEDB_REPO:-}"
-HPEDB_REF="${HPEDB_REF:-}"
-HPEDB_TAR="${HPEDB_TAR:-}"
-HPEDB_TAR_SHA256="${HPEDB_TAR_SHA256:-}"
+PROFILE_OVERRIDE=""
 
 log() { printf '\n==> %s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
@@ -43,19 +33,25 @@ usage() {
 	cat <<'EOF'
 Usage: ./offline/prepare-sources.sh [options]
 
-  --config PATH   Source manifest (default: offline/sources.tsv)
-  --list          List configured sources and exit
-  --check         Check repository/ref reachability without downloading
-  -h, --help      Show this help
+  --config PATH    Source manifest (default: offline/sources.tsv)
+  --settings PATH  Profile config (default: offline/sources.conf)
+  --profile NAME   Source profile: internal or external
+  --list           List configured sources and exit
+  --check          Check repository/ref reachability without downloading
+  -h, --help       Show this help
 
 Environment:
-  GIT_BASE_URL       Internal Git base URL (default: http://192.168.95.7)
+  SOURCE_PROFILE     internal (default) or external
+  INTERNAL_GIT_BASE_URL  Internal Git base URL (default: http://192.168.95.7)
+  EXTERNAL_GIT_BASE_URL  External Git base URL (default: https://github.com)
+  GIT_BASE_URL       Explicit base URL; wins over the profile
   IVORYSQL_REF       Override the IvorySQL tag/ref from sources.tsv
   HPEDB_REPO         Override the HPEDB repo from sources.tsv
   HPEDB_REF          Override the HPEDB ref from sources.tsv
   HPEDB_TAR          Local HPEDB archive for kind=tar entries
   HPEDB_TAR_SHA256   Optional checksum for HPEDB_TAR
   SOURCE_CONFIG      Alternative source manifest path
+  SOURCE_SETTINGS    Alternative profile config path
   CLEAN_VENDOR       true (default) removes offline/vendor before downloading
   WHEELS_ONLY        true to rebuild only the Patroni wheelhouse
   REBUILD_MANIFEST   true to rebuild SOURCES.tsv from existing tarballs
@@ -67,6 +63,16 @@ while [[ $# -gt 0 ]]; do
 		--config)
 			[[ $# -ge 2 ]] || die "--config requires a path"
 			CONFIG="$2"
+			shift 2
+			;;
+		--settings)
+			[[ $# -ge 2 ]] || die "--settings requires a path"
+			SETTINGS="$2"
+			shift 2
+			;;
+		--profile)
+			[[ $# -ge 2 ]] || die "--profile requires internal or external"
+			PROFILE_OVERRIDE="$2"
 			shift 2
 			;;
 		--check)
@@ -87,23 +93,48 @@ while [[ $# -gt 0 ]]; do
 	esac
 done
 
-trim() {
+if [ -n "$PROFILE_OVERRIDE" ]; then
+	SOURCE_PROFILE="$PROFILE_OVERRIDE"
+	export SOURCE_PROFILE
+fi
+
+if [ -f "$SETTINGS" ]; then
+	# shellcheck disable=SC1090
+	source "$SETTINGS"
+fi
+
+# shellcheck disable=SC1091
+source "$ROOT_DIR/extensions.env"
+GIT_BASE_URL="${GIT_BASE_URL:-http://192.168.95.7}"
+GIT_BASE_URL="${GIT_BASE_URL%/}"
+SOURCE_PROFILE="${SOURCE_PROFILE:-internal}"
+export GIT_BASE_URL SOURCE_PROFILE
+
+PATRONI_VERSION="${PATRONI_VERSION:-4.1.5}"
+IVORYSQL_REF="${IVORYSQL_REF:-}"
+HPEDB_REPO="${HPEDB_REPO:-}"
+HPEDB_REF="${HPEDB_REF:-}"
+HPEDB_TAR="${HPEDB_TAR:-}"
+HPEDB_TAR_SHA256="${HPEDB_TAR_SHA256:-}"
+
+printf 'Source profile: %s (%s, manifest=%s)\n' \
+	"$SOURCE_PROFILE" "$GIT_BASE_URL" "$CONFIG" >&2
+
+trim_to() {
 	local value="$1"
+	local out="$2"
 	value="${value#"${value%%[![:space:]]*}"}"
 	value="${value%"${value##*[![:space:]]}"}"
-	printf '%s' "$value"
+	printf -v "$out" '%s' "$value"
 }
 
 repo_url() {
 	local url="$1"
 	local path
 	case "$url" in
-		https://github.com/*)
-			path="${url#https://github.com/}"
-			path="${path%.git}"
-			printf '%s/%s.git\n' "$GIT_BASE_URL" "$path"
-			;;
-		*://*|/*)
+		*://*|/*|*@*:*)
+			# Full URLs are used verbatim, even for github.com.
+			# Use group/project shorthand to apply GIT_BASE_URL.
 			printf '%s\n' "$url"
 			;;
 		*)
@@ -114,8 +145,12 @@ repo_url() {
 }
 
 git_clone() {
-	GIT_TERMINAL_PROMPT=0 git -c advice.detachedHead=false \
-		-c "url.$GIT_BASE_URL/.insteadOf=https://github.com/" "$@"
+	if [ "$GIT_BASE_URL" = "https://github.com" ]; then
+		GIT_TERMINAL_PROMPT=0 git -c advice.detachedHead=false "$@"
+	else
+		GIT_TERMINAL_PROMPT=0 git -c advice.detachedHead=false \
+			-c "url.$GIT_BASE_URL/.insteadOf=https://github.com/" "$@"
+	fi
 }
 
 record() {
@@ -188,16 +223,16 @@ config_entries() {
 	local line name repo ref kind recursive version
 	while IFS= read -r line || [ -n "$line" ]; do
 		line="${line%$'\r'}"
-		line="$(trim "$line")"
+		trim_to "$line" line
 		[ -z "$line" ] && continue
 		[ "${line#\#}" != "$line" ] && continue
 		IFS='|' read -r name repo ref kind recursive version <<< "$line"
-		name="$(trim "$name")"
-		repo="$(trim "$repo")"
-		ref="$(trim "$ref")"
-		kind="$(trim "$kind")"
-		recursive="$(trim "$recursive")"
-		version="$(trim "$version")"
+		trim_to "$name" name
+		trim_to "$repo" repo
+		trim_to "$ref" ref
+		trim_to "$kind" kind
+		trim_to "$recursive" recursive
+		trim_to "$version" version
 		[ -n "$name" ] || die "empty source name in $CONFIG: $line"
 		[ -n "$repo" ] && [ -n "$ref" ] && [ -n "$kind" ] && [ -n "$version" ] || \
 			die "incomplete source entry in $CONFIG: $line"

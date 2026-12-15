@@ -91,8 +91,12 @@ repo_url() {
 }
 
 git_clone() {
-	git -c advice.detachedHead=false \
-		-c "url.$GIT_BASE_URL/.insteadOf=https://github.com/" "$@"
+	if [ "$GIT_BASE_URL" = "https://github.com" ]; then
+		git -c advice.detachedHead=false "$@"
+	else
+		git -c advice.detachedHead=false \
+			-c "url.$GIT_BASE_URL/.insteadOf=https://github.com/" "$@"
+	fi
 }
 
 vendor_extract() {

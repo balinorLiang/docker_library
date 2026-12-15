@@ -43,6 +43,15 @@ if grep -Rq 'prepare-sources.sh' \
 	die "prepare-sources.sh must never be invoked by the build"
 fi
 
+log "Checking source profile wiring"
+[[ -f "$OFFLINE_DIR/sources.conf" ]] || die "missing offline/sources.conf"
+grep -q 'SOURCE_PROFILE' "$OFFLINE_DIR/sources.conf" \
+	|| die "sources.conf does not define SOURCE_PROFILE"
+grep -q 'sources.conf' "$OFFLINE_DIR/prepare-sources.sh" \
+	|| die "prepare-sources.sh does not read sources.conf"
+grep -q 'sources.conf' "$ROOT_DIR/build.sh" \
+	|| die "build.sh does not read sources.conf"
+
 log "Checking offline Dockerfile invariants"
 grep -q 'CARGO_NET_OFFLINE=\$CARGO_NET_OFFLINE' "$OFFLINE_DIR/5/bookworm/Dockerfile" \
 	|| die "CARGO_NET_OFFLINE is not parameterized"

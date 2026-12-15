@@ -6,6 +6,13 @@ set -Eeuo pipefail
 # The upstream docker_library/5 directory is intentionally left untouched.
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# Optional source-selection profile (internal Git vs public GitHub).
+if [[ -f "$ROOT_DIR/offline/sources.conf" ]]; then
+        # shellcheck disable=SC1091
+        source "$ROOT_DIR/offline/sources.conf"
+fi
+
 IMAGE_NAME="${IMAGE_NAME:-hpedb-highgobase}"
 HPEDB_VERSION="${HPEDB_VERSION:-1.0.4}"
 IVORYSQL_VERSION="${IVORYSQL_VERSION:-5.7}"

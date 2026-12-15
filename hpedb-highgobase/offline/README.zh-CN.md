@@ -12,6 +12,8 @@ offline/
 ├── build.sh                    # 断网侧：编译 standalone + patroni
 ├── export-bundle.sh            # 内网侧：打包源码和基础镜像，便于搬运
 ├── verify.sh                   # 结构校验，不执行完整编译
+├── sources.conf                # 源 profile（internal/external）与基础 URL
+├── sources.tsv                 # 插件仓库 + 分支/tag 清单
 ├── base/Dockerfile.toolchain   # 编译工具链（apt/Rust/ANTLR/Oracle/gosu）
 ├── base/Dockerfile.runtime     # 运行库 + Patroni 依赖 + ivorysql 用户
 ├── 5/bookworm/Dockerfile       # 断网主镜像（编译数据库和插件）
@@ -42,6 +44,36 @@ offline/
 
 `prepare-sources.sh` 只能手动执行，`build.sh`、`build-base.sh` 和任何 Dockerfile
 都不会调用它。所有源码下载都集中在这一次手动执行中。
+
+### 源切换（internal / external）
+
+`offline/sources.conf` 定义两套基础 URL：
+
+```sh
+SOURCE_PROFILE=internal          # 默认，使用 INTERNAL_GIT_BASE_URL
+INTERNAL_GIT_BASE_URL=http://192.168.95.7
+EXTERNAL_GIT_BASE_URL=https://github.com
+```
+
+`sources.tsv` 中的 `<group>/<project>` 会拼接到当前 profile 的基础 URL 上。
+内网不是“完全无网”：它可以访问 `192.168.95.7` 代码服务器，只是不能访问公网；
+最终镜像构建仍然强制 `--network=none`。
+
+```bash
+# 内网（默认）
+./offline/prepare-sources.sh
+
+# 外网 GitHub，仅用于验证仓库/ref 和完整构建流程
+./offline/prepare-sources.sh --profile external
+SOURCE_PROFILE=external ./offline/prepare-sources.sh
+
+# 在线 build.sh 也读取同一个 sources.conf
+SOURCE_PROFILE=external bash build.sh
+```
+
+也可以直接设置 `GIT_BASE_URL`（优先级最高），或用 `--settings` 指向另一份
+profile 配置文件。分支/tag 在 `sources.tsv` 的 `ref` 列；
+主库可用 `HPEDB_REPO`/`HPEDB_REF` 覆盖 `hpedb` 行。
 
 ## 2. 阶段一：内网构建机（可访问 192.168.95.7）
 
@@ -176,7 +208,8 @@ docker run --rm --entrypoint /bin/bash hpedb-highgobase-ha:1.0.4 \
 http://192.168.95.7/<group_name>/<project_name>.git
 ```
 
-- `GIT_BASE_URL` 默认 `http://192.168.95.7`，可在 `extensions.env` 或环境变量覆盖。
+- `offline/sources.conf` 选择 profile：`internal` 用 `http://192.168.95.7`，
+  `external` 用 `https://github.com`；`--profile` 或 `GIT_BASE_URL` 可临时覆盖。
 - 默认按上游 `owner/repo` 映射为 `http://192.168.95.7/owner/repo.git`；若内网分组
   规则不同，需要调整 `repo_url()` 的映射。
 - `build-extensions.sh` / `build-extras.sh` 会把
