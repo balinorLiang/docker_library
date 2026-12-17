@@ -170,6 +170,12 @@ build_groonga() {
 			--branch "v$GROONGA_VERSION" "$groonga_url" "$SRC/groonga"
 	fi
 
+	# Use bundled dependency tarballs prefetched into the online base image so
+	# CMake FetchContent/ExternalProject never reaches github.com offline.
+	if [ -d /opt/groonga-vendor ]; then
+		cp -a /opt/groonga-vendor/. "$SRC/groonga/vendor/"
+	fi
+
 	cmake -S "$SRC/groonga" -B "$SRC/groonga/build" \
 		-DCMAKE_BUILD_TYPE=Release \
 		-DCMAKE_INSTALL_PREFIX="$PG_PREFIX" \

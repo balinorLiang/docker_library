@@ -82,7 +82,11 @@ profile 配置文件。分支/tag 在 `sources.tsv` 的 `ref` 列；
 cd hpedb-highgobase
 
 # 唯一的联网步骤：apt/Rust/ANTLR/Oracle/gosu/cargo-pgrx + Cargo crates + wheel
+# 默认已使用中科大 crates 稀疏镜像源，避免 static.crates.io DNS 解析失败
 ./offline/build-base.sh
+
+# 如需替换为内网自建 crates 稀疏镜像源（或传空值回退 crates.io）：
+CARGO_MIRROR=sparse+http://<内网镜像地址>/ ./offline/build-base.sh
 
 # 可选：把 base 镜像打包成迁移文件
 ./offline/export-bundle.sh
@@ -90,10 +94,10 @@ cd hpedb-highgobase
 
 产物：
 
-- `hpedb-highgobase-base:1.0.4`：联网编译底座，包含 Debian 构建依赖、
+- `highgobase-base:ivorysql5.6-hpedb104`：联网编译底座，包含 Debian 构建依赖、
   Rust 1.97.1、cargo-pgrx 0.19.2/0.16.1、ANTLR 4.13.2、Oracle Instant Client、
   gosu、全部 Rust 扩展的 Cargo 缓存、Patroni wheelhouse（`/opt/wheelhouse`）。
-- `hpedb-highgobase-runtime-base:1.0.4`：精简运行时底座，仅包含运行库、
+- `highgobase-runtime-base:ivorysql5.6-hpedb104`：精简运行时底座，仅包含运行库、
   Python/pip、ivorysql 用户和 gosu，供最终业务镜像使用。
 
 说明：`cargo fetch` 需要各 Rust 仓库的 Cargo.lock，所以 base 构建会在 Docker
@@ -132,8 +136,8 @@ Patroni wheel 已随 base 镜像分发，默认不再构建（需要时用
 ```bash
 docker buildx build --network=none --load \
   -f offline/5/bookworm/Dockerfile \
-  --build-arg BUILD_BASE_IMAGE=hpedb-highgobase-base:1.0.4 \
-  --build-arg RUNTIME_BASE_IMAGE=hpedb-highgobase-runtime-base:1.0.4 \
+  --build-arg BUILD_BASE_IMAGE=highgobase-base:ivorysql5.6-hpedb104 \
+  --build-arg RUNTIME_BASE_IMAGE=highgobase-runtime-base:ivorysql5.6-hpedb104 \
   -t hpedb-highgobase:1.0.4 .
 
 docker buildx build --network=none --load \
@@ -188,13 +192,18 @@ docker run --rm --entrypoint /bin/bash hpedb-highgobase-ha:1.0.4 \
   `build-base.sh` 和 `build.sh` 前同时 `export INSTALL_ORACLE_CLIENT=false`。
 - Rust、cargo-pgrx、`extensions.env` 的 pin 必须与联网阶段一致，否则 Cargo 可能
   解析不到缓存中的版本。
-- Groonga 的 tarball 已包含子模块，不能换成普通浅克隆。
-- `cargo fetch` 只下载依赖；若某个 crate 的 build.rs 在编译期还要联网下载，
-  断网构建会失败。升级插件后先在内网完整跑一次 `./offline/build.sh`。
+- Groonga 的 tarball 已包含子模块，不能换成普通浅克隆；其 CMake 在配置阶段
+  还会下载 simdjson/openzl/llama.cpp 等可选依赖，base 镜像已通过
+  `prefetch-groonga-vendor.sh` 预置到 `/opt/groonga-vendor`，构建时自动复制到
+  源码的 `vendor/` 目录。升级 Groonga 版本时需同步更新该脚本中的版本与 SHA256。
+- `cargo fetch` 只下载 crate 源码；`pg_search` 的 `lindera` 词典（中日韩）在
+  编译期由 build.rs 下载，base 镜像已按 `LINDERA_VERSION` 预下载到
+  `/opt/lindera-cache` 并设置 `LINDERA_CACHE`。升级插件或 lindera 版本时需
+  同步更新该版本号与词典 MD5，并完整跑一次 `./offline/build.sh` 验证。
 - base 工具链镜像包含 apt 构建依赖、Rust 和 Cargo 缓存（已清理 apt 包缓存、
   pgrx 编译中间产物和重复 Rust 工具链），建议预留 30 GB 以上磁盘；最终业务
   镜像基于独立的精简 runtime 镜像构建，不再携带编译工具链和 Cargo 缓存。
-  若目标机缺少 `hpedb-highgobase-runtime-base:1.0.4`，`build.sh` 会自动回退
+  若目标机缺少 `highgobase-runtime-base:ivorysql5.6-hpedb104`，`build.sh` 会自动回退
   使用 base 镜像。
 
 ## 7. 内网 Git 源

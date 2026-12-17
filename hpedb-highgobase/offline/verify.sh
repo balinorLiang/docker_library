@@ -4,8 +4,8 @@ set -Eeuo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OFFLINE_DIR="$ROOT_DIR/offline"
-BASE_IMAGE="${BASE_IMAGE:-hpedb-highgobase-base:1.0.4}"
-RUNTIME_BASE_IMAGE="${RUNTIME_BASE_IMAGE:-hpedb-highgobase-runtime-base:1.0.4}"
+BASE_IMAGE="${BASE_IMAGE:-highgobase-base:ivorysql5.6-hpedb104}"
+RUNTIME_BASE_IMAGE="${RUNTIME_BASE_IMAGE:-highgobase-runtime-base:ivorysql5.6-hpedb104}"
 CHECK_BUILDX="${CHECK_BUILDX:-true}"
 
 log() { printf '\n==> %s\n' "$*"; }
@@ -21,6 +21,7 @@ for f in \
 	"$OFFLINE_DIR/prepare-sources.sh" \
 	"$OFFLINE_DIR/build-base.sh" \
 	"$OFFLINE_DIR/prefetch-crates.sh" \
+	"$OFFLINE_DIR/prefetch-groonga-vendor.sh" \
 	"$OFFLINE_DIR/build.sh" \
 	"$OFFLINE_DIR/export-bundle.sh"; do
 	bash -n "$f"
@@ -38,6 +39,8 @@ fi
 [[ -s "$OFFLINE_DIR/crates.tsv" ]] || die "missing offline/crates.tsv"
 grep -q 'prefetch-crates.sh' "$OFFLINE_DIR/base/Dockerfile.toolchain" \
 	|| die "base image does not prefetch crates"
+grep -q 'prefetch-groonga-vendor.sh' "$OFFLINE_DIR/base/Dockerfile.toolchain" \
+	|| die "base image does not prefetch Groonga vendor tarballs"
 if grep -nE '^[[:space:]]*(\./configure|make[[:space:]])' "$OFFLINE_DIR/base/Dockerfile.toolchain"; then
 	die "base image must not compile HPEDB or extensions"
 fi

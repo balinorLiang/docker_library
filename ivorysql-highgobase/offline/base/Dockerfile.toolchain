@@ -1,9 +1,9 @@
-# Online-only base image for the offline IvorySQL build.
+# Shared online-only base image for the offline HighgoBase builds.
 #
 # This is the only image that touches the network.  It installs the Debian
-# build/runtime dependencies, Rust, the Oracle Instant Client, gosu and
+# build/runtime dependencies, Rust, ANTLR, the Oracle Instant Client, gosu and
 # cargo-pgrx, then prefetches every crate the Rust extensions need into
-# $CARGO_HOME.  It never compiles IvorySQL or any extension: that happens in
+# $CARGO_HOME.  It never compiles a database or any extension: that happens in
 # offline/5/bookworm/Dockerfile with --network=none.
 #
 # Build inputs (context = repository root):
@@ -38,6 +38,7 @@ RUN set -eux; \
         clang \
         cmake \
         curl \
+        default-jre-headless \
         file \
         flex \
         gawk \
@@ -132,6 +133,20 @@ ENV RUSTUP_HOME=/usr/local/rustup \
     RUSTUP_UPDATE_ROOT=$RUSTUP_UPDATE_ROOT \
     PATH=/usr/local/cargo/bin:$PATH
 
+# Default to a sparse Cargo registry mirror so builds do not depend on flaky
+# DNS for static.crates.io.  Override CARGO_MIRROR with an internal mirror URL
+# or pass "" to use crates.io directly.  Kept in $CARGO_HOME so cargo-pgrx,
+# crate prefetch and the offline build all share the exact same cache dir.
+ARG CARGO_MIRROR="sparse+https://mirrors.ustc.edu.cn/crates.io-index/"
+RUN set -eux; \
+    mkdir -p /usr/local/cargo; \
+    if [ -n "$CARGO_MIRROR" ]; then \
+        printf '[source.crates-io]\nreplace-with = "mirror"\n\n[source.mirror]\nregistry = "%s"\n\n[net]\nretry = 10\n' \
+            "$CARGO_MIRROR" > /usr/local/cargo/config.toml; \
+    else \
+        printf '[net]\nretry = 10\n' > /usr/local/cargo/config.toml; \
+    fi
+
 RUN set -eux; \
     curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
         | sh -s -- -y --profile minimal --default-toolchain "$RUST_VERSION"; \
@@ -195,6 +210,33 @@ RUN MODE=git GIT_BASE_URL="$GIT_BASE_URL" \
     SOURCES_TSV=/opt/ivorysql-base/sources.tsv \
     /opt/ivorysql-base/prefetch-crates.sh
 
+# pg_search enables lindera's embedded-cc-cedict, embedded-ipadic and
+# embedded-ko-dic features.  Those crates download dictionary tarballs from
+# Lindera.dev in build.rs at compile time (cargo fetch does not).  Pre-populate
+# LINDERA_CACHE/<version>/ with the exact files and MD5s pinned by lindera 1.4.1.
+ARG LINDERA_VERSION=1.4.1
+ENV LINDERA_CACHE=/opt/lindera-cache
+RUN set -eux; \
+    cache_dir="$LINDERA_CACHE/$LINDERA_VERSION"; \
+    mkdir -p "$cache_dir"; \
+    cd "$cache_dir"; \
+    base="https://lindera.dev"; \
+    curl --fail --location --show-error --silent --retry 5 --retry-connrefused \
+        "$base/CC-CEDICT-MeCab-0.1.0-20200409.tar.gz" -o CC-CEDICT-MeCab-0.1.0-20200409.tar.gz; \
+    echo "aba9748b70f37feede97b70c5d37f8a0  CC-CEDICT-MeCab-0.1.0-20200409.tar.gz" | md5sum -c -; \
+    curl --fail --location --show-error --silent --retry 5 --retry-connrefused \
+        "$base/mecab-ipadic-2.7.0-20250920.tar.gz" -o mecab-ipadic-2.7.0-20250920.tar.gz; \
+    echo "a95c409f12f1023fce8ef91f991ef042  mecab-ipadic-2.7.0-20250920.tar.gz" | md5sum -c -; \
+    curl --fail --location --show-error --silent --retry 5 --retry-connrefused \
+        "$base/mecab-ko-dic-2.1.1-20180720.tar.gz" -o mecab-ko-dic-2.1.1-20180720.tar.gz; \
+    echo "b996764e91c96bc89dc32ea208514a96  mecab-ko-dic-2.1.1-20180720.tar.gz" | md5sum -c -
+
+# Groonga's CMake FetchContent downloads optional bundled libraries at
+# configure time; pre-populate /opt/groonga-vendor for build-extras.sh.
+COPY offline/prefetch-groonga-vendor.sh /opt/ivorysql-base/
+RUN chmod +x /opt/ivorysql-base/prefetch-groonga-vendor.sh \
+    && GROONGA_VENDOR_DIR=/opt/groonga-vendor /opt/ivorysql-base/prefetch-groonga-vendor.sh
+
 # Patroni wheelhouse, downloaded here so the internal/air-gapped build needs no
 # PyPI index.
 ARG PATRONI_VERSION=4.1.5
@@ -208,6 +250,38 @@ RUN set -eux; \
     id -u ivorysql >/dev/null 2>&1 || useradd -u 1000 -g ivorysql -d /var/local/ivorysql -s /bin/sh ivorysql; \
     mkdir -p /var/local/ivorysql /docker-entrypoint-initdb.d /var/run/postgresql; \
     chown -R ivorysql:ivorysql /var/local/ivorysql /var/run/postgresql
+
+# Shared HighgoBase toolchain: HPEDB's pg_upgrade builds an ANTLR4-generated
+# C++ migrator.  Kept at the end of the toolchain stage so all common layers
+# above are shared across IvorySQL and HPEDB.
+ARG ANTLR_VERSION=4.13.2
+ENV ANTLR4_HOME=/opt/antlr4 \
+    ANTLR4_RUNTIME_DIR=/opt/antlr4/cpp-runtime \
+    ANTLR4_JAR=/opt/antlr4/antlr-4.13.2-complete.jar \
+    ANTLR4_RUNTIME_LIB=/opt/antlr4/cpp-runtime/dist/lib/libantlr4-runtime.a
+
+RUN set -eux; \
+    mkdir -p "$ANTLR4_RUNTIME_DIR"; \
+    curl --fail --location --show-error --silent --retry 5 --retry-connrefused \
+        "https://www.antlr.org/download/antlr-$ANTLR_VERSION-complete.jar" \
+        -o "$ANTLR4_JAR"; \
+    curl --fail --location --show-error --silent --retry 5 --retry-connrefused \
+        "https://www.antlr.org/download/antlr4-cpp-runtime-$ANTLR_VERSION-source.zip" \
+        -o /tmp/antlr4-cpp-runtime.zip; \
+    unzip -q /tmp/antlr4-cpp-runtime.zip -d "$ANTLR4_RUNTIME_DIR"; \
+    rm -f /tmp/antlr4-cpp-runtime.zip; \
+    cmake -S "$ANTLR4_RUNTIME_DIR" -B "$ANTLR4_RUNTIME_DIR/build" \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX="$ANTLR4_RUNTIME_DIR/dist" \
+        -DANTLR4_INSTALL=ON \
+        -DANTLR_BUILD_STATIC=ON \
+        -DANTLR_BUILD_SHARED=OFF \
+        -DANTLR_BUILD_CPP_TESTS=OFF; \
+    cmake --build "$ANTLR4_RUNTIME_DIR/build" --target install -j"$BUILD_JOBS"; \
+    rm -rf "$ANTLR4_RUNTIME_DIR/build"; \
+    test -s "$ANTLR4_JAR"; \
+    test -s "$ANTLR4_RUNTIME_LIB"; \
+    java -version
 
 # Minimal runtime base for the air-gapped final images.  Built online by
 # offline/build-base.sh (--target runtime) so offline builds never call apt-get.

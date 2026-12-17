@@ -1,13 +1,13 @@
 # Offline HPEDB 1.0.4 HighgoBase image.
 #
 # Phase 1 (networked host): offline/build-base.sh produces the toolchain base
-# image hpedb-highgobase-base:1.0.4 and the slim runtime base image
-# hpedb-highgobase-runtime-base:1.0.4.
+# image highgobase-base:ivorysql5.6-hpedb104 and the slim runtime base image
+# highgobase-runtime-base:ivorysql5.6-hpedb104 (shared with ivorysql-highgobase).
 # Phase 2 (air-gapped host): this file, with --network=none, compiles HPEDB and
 # every extension from offline/vendor/<name>-<version>.tar.
 
-ARG BUILD_BASE_IMAGE=hpedb-highgobase-base:1.0.4
-ARG RUNTIME_BASE_IMAGE=hpedb-highgobase-runtime-base:1.0.4
+ARG BUILD_BASE_IMAGE=highgobase-base:ivorysql5.6-hpedb104
+ARG RUNTIME_BASE_IMAGE=highgobase-runtime-base:ivorysql5.6-hpedb104
 
 FROM ${BUILD_BASE_IMAGE} AS builder
 
@@ -16,6 +16,7 @@ ARG RUST_VERSION=1.97.1
 ENV DEBIAN_FRONTEND=noninteractive \
     CARGO_NET_OFFLINE=$CARGO_NET_OFFLINE \
     RUSTUP_TOOLCHAIN=$RUST_VERSION \
+    LINDERA_CACHE=/opt/lindera-cache \
     VENDOR_DIR=/opt/vendor \
     IVORY_MAJOR=5 \
     PG_PREFIX=/var/local/ivorysql/ivorysql-5

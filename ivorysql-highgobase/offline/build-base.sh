@@ -10,10 +10,11 @@ set -Eeuo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OFFLINE_DIR="$ROOT_DIR/offline"
-BASE_IMAGE="${BASE_IMAGE:-ivorysql-highgobase-base:5.6}"
-RUNTIME_BASE_IMAGE="${RUNTIME_BASE_IMAGE:-ivorysql-highgobase-runtime-base:5.6}"
+BASE_IMAGE="${BASE_IMAGE:-highgobase-base:ivorysql5.6-hpedb104}"
+RUNTIME_BASE_IMAGE="${RUNTIME_BASE_IMAGE:-highgobase-runtime-base:ivorysql5.6-hpedb104}"
 GIT_BASE_URL="${GIT_BASE_URL:-https://github.com}"
 GIT_BASE_URL="${GIT_BASE_URL%/}"
+CARGO_MIRROR="${CARGO_MIRROR:-}"
 PATRONI_VERSION="${PATRONI_VERSION:-4.1.5}"
 BUILD_JOBS="${BUILD_JOBS:-$(nproc)}"
 RUST_VERSION="${RUST_VERSION:-1.97.1}"
@@ -32,6 +33,7 @@ docker buildx build \
 	--target toolchain \
 	-f "$OFFLINE_DIR/base/Dockerfile.toolchain" \
 	--build-arg "GIT_BASE_URL=$GIT_BASE_URL" \
+	--build-arg "CARGO_MIRROR=$CARGO_MIRROR" \
 	--build-arg "PATRONI_VERSION=$PATRONI_VERSION" \
 	--build-arg "USE_CHINA_MIRROR=$USE_CHINA_MIRROR" \
 	--build-arg "INSTALL_ORACLE_CLIENT=$INSTALL_ORACLE_CLIENT" \
