@@ -107,11 +107,11 @@ install `postgresql-18-*` PGDG packages, Supabase `.deb` files or ParadeDB
 - Human-readable version table: [EXTENSIONS.md](EXTENSIONS.md)
 - Build implementation: `build-extensions.sh` (core extensions) and `build-extras.sh` (Groonga, pgroonga, pgvectorscale, pgBackRest)
 
-Notable source pins include PostGIS 3.7.0, pgRouting 4.0.2, TimescaleDB 2.32.0,
-Apache AGE 1.8.0-rc0 (`PG18` branch tag), pg_search 0.21.4, pg_graphql 1.6.3,
-wrappers 0.6.4, pgmq 1.13.2, pg_hashids (commit `cd0e1b31`) and pg_cron 1.6.8
+Notable source pins include PostGIS 3.5.4, pgRouting 3.8.0, TimescaleDB 2.32.0,
+Apache AGE 1.7.0-rc0 (`PG18` branch tag), pg_search 0.21.4, pg_graphql 1.6.3,
+wrappers 0.6.4, pgmq 1.13.2, pg_hashids (commit `cd0e1b31`) and pg_cron 1.6.7
 (extension version 1.6); extra components include Groonga 16.1.5, PGroonga
-4.1.0, pgvectorscale 0.9.1 and pgBackRest 2.60.1. `EXTENSIONS.md` lists the
+4.0.9, pgvectorscale 0.9.1 and pgBackRest 2.59.1. `EXTENSIONS.md` lists the
 source release and the installed PostgreSQL extension version for every plugin.
 
 The Rust extensions use the same features as the upstream release artifacts:

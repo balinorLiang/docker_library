@@ -196,9 +196,9 @@ pgrx 扩展使用对应的 `cargo-pgrx` 版本：
 Dockerfile 随后安装 `build-extras.sh` 所需的额外依赖，并执行该脚本。附加组件版本固定写在 `build-extras.sh` 顶部，而不是 `extensions.env`：
 
 - Groonga 16.1.5：从源码和子模块构建，作为 PGroonga 的依赖安装到 IvorySQL 前缀。
-- PGroonga 4.1.0：使用 meson/ninja 构建，同时安装 `pgroonga` 和 `pgroonga_database`。
+ - PGroonga 4.0.9：使用 meson/ninja 构建，同时安装 `pgroonga` 和 `pgroonga_database`。
 - pgvectorscale 0.9.1：使用 pgrx 0.16.1 和 `pg18,build_parallel` 构建，提供 `vectorscale` 扩展。
-- pgBackRest 2.60.1：使用 meson/ninja 构建，启用 libssh2，并把可执行文件安装到 IvorySQL 的 `bin/`。
+ - pgBackRest 2.59.1：使用 meson/ninja 构建，启用 libssh2，并把可执行文件安装到 IvorySQL 的 `bin/`。
 
 版本固定写在 `build-extras.sh` 中；直接执行该脚本时可以用同名环境变量（`GROONGA_VERSION`、`PGROONGA_VERSION`、`PGVECTORSCALE_VERSION`、`PGBACKREST_VERSION`）覆盖。当前 `build.sh` 没有为这些固定版本暴露独立的 build arg，常规构建以脚本中的默认值为准。脚本会校验 `pgroonga` 控制文件、`vectorscale` 控制文件和 pgBackRest 二进制版本。
 

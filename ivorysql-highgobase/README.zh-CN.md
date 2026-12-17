@@ -92,7 +92,7 @@ CREATE ROLE postgres LOGIN SUPERUSER PASSWORD '与 IVORYSQL_PASSWORD 相同';
 
 Supabase 扩展清单的逐项覆盖情况与版本对照见 [SUPABASE-EXTENSIONS.zh-CN.md](SUPABASE-EXTENSIONS.zh-CN.md)。
 
-主要源码版本固定包括 PostGIS 3.7.0、pgRouting 4.0.2、TimescaleDB 2.32.0、Apache AGE 1.8.0-rc0（`PG18` 分支标签）、pg_search 0.21.4、pg_graphql 1.6.3、wrappers 0.6.4、pgmq 1.13.2、pg_hashids（固定提交 `cd0e1b31`）和 pg_cron 1.6.8（扩展版本 1.6）；附加组件包括 Groonga 16.1.5、PGroonga 4.1.0、pgvectorscale 0.9.1 和 pgBackRest 2.60.1。`EXTENSIONS.md` 列出了每个插件的源码发布版本和安装后的 PostgreSQL 扩展版本。
+主要源码版本固定包括 PostGIS 3.5.4、pgRouting 3.8.0、TimescaleDB 2.32.0、Apache AGE 1.7.0-rc0（`PG18` 分支标签）、pg_search 0.21.4、pg_graphql 1.6.3、wrappers 0.6.4、pgmq 1.13.2、pg_hashids（固定提交 `cd0e1b31`）和 pg_cron 1.6.7（扩展版本 1.6）；附加组件包括 Groonga 16.1.5、PGroonga 4.0.9、pgvectorscale 0.9.1 和 pgBackRest 2.59.1。`EXTENSIONS.md` 列出了每个插件的源码发布版本和安装后的 PostgreSQL 扩展版本。
 
 Rust 扩展使用与上游发布产物相同的特性：`wrappers` 使用 `all_fdws` 构建（原生和 WASM FDW）；`pg_search` 保留上游默认特性集，因此不构建可选的 ICU 分词器。
 

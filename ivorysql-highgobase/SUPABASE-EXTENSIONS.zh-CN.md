@@ -7,7 +7,7 @@
 - 基准清单：用户提供的 Supabase 扩展快照，按扩展名逐项统计共 64 个。
 - `ivorysql-highgobase` 当前包含 64 个，覆盖率 64/64（100%）。
 - 清单中与 Supabase 技术栈直接相关的扩展均已包含，包括 `pg_net`、`pg_graphql`、`pg_jsonschema`、`pgsodium`、`wrappers`、`index_advisor`、`pgjwt`、`pg_hashids`、`vector` 和 `pgmq`。
-- PGroonga 快照版本为 3.2.5，镜像已升级到 4.1.0，并通过同一源码包同时提供 `pgroonga` 和 `pgroonga_database`；PGroonga 4.0.4 起正式支持 PostgreSQL 18。
+- PGroonga 快照版本为 3.2.5，镜像已升级到 4.0.9，并通过同一源码包同时提供 `pgroonga` 和 `pgroonga_database`；PGroonga 4.0.4 起正式支持 PostgreSQL 18。
 - `pg_hashids` 是轻量纯 C 扩展，已纳入固定提交 `cd0e1b31d52b394a0df64079406a14a4f7387cd6` 的源码编译流程，control 文件版本为 1.3。
 - 镜像还额外包含清单中未单列的 Supabase Vault（`supabase_vault`）、BM25 搜索扩展 `pg_search` 和向量索引扩展 `vectorscale`。
 
@@ -26,7 +26,7 @@
 - `pg_hashids` 使用 `extensions.env` 中的 `PG_HASHIDS_REF` 固定源码提交，由 `build-extensions.sh` 下载上游 tarball 并以 PGXS 方式编译；`check_control` 会校验扩展版本为 `PG_HASHIDS_EXT_VERSION=1.3`。
 - `pg_hashids` 自带 `hashids.c` 和 `hashids.h`，不依赖外部服务、PCRE 或后台进程，也不注册索引访问方法，不会与现有扩展冲突。
 - `pg_hashids` 不需要加入 `shared_preload_libraries`，通过 `CREATE EXTENSION pg_hashids` 即可使用。
-- PGroonga 已包含在镜像中，版本为 4.1.0，使用独立的 `pgroonga` 索引访问方法，不与 `pg_search` 冲突，可以和 `pg_search` 共存。
+- PGroonga 已包含在镜像中，版本为 4.0.9，使用独立的 `pgroonga` 索引访问方法，不与 `pg_search` 冲突，可以和 `pg_search` 共存。
 - 快照之外还有 `pg_textsearch`，镜像有意未包含它，因为它与 `pg_search` 注册相同的 `bm25` 访问方法。该扩展不在本次 64 项 Supabase 快照中。
 
 ## 已包含的扩展
@@ -52,31 +52,31 @@
 
 | 扩展 | Supabase 快照版本 | 镜像源码版本 | 安装版本 | 版本关系 |
 | --- | --- | --- | --- | --- |
-| `pg_partman` | 5.3.1 | 5.5.1 | 5.5.1 | 更高 |
-| `pg_cron` | 1.6.4 | 1.6.8 | 1.6 | 源码更高；上游扩展版本号沿用 1.6 |
+| `pg_partman` | 5.3.1 | 5.5.0 | 5.5.0 | 更高 |
+| `pg_cron` | 1.6.4 | 1.6.7 | 1.6 | 源码更高；上游扩展版本号沿用 1.6 |
 | `rum` | 1.3 | 1.3.15 | 1.3 | 源码更高；上游扩展版本号沿用 1.3 |
-| `http` | 1.6 | 1.7.2 | 1.7 | 源码更高；上游扩展版本号为 1.7 |
-| `pgroonga` | 3.2.5 | 4.1.0 | 4.1.0 | 更高；4.0.4 起支持 PostgreSQL 18 |
-| `pgroonga_database` | 3.2.5 | 4.1.0 | 4.1.0 | 更高；与 `pgroonga` 同源同版本 |
+| `http` | 1.6 | 1.7.0 | 1.7 | 源码更高；上游扩展版本号为 1.7 |
+| `pgroonga` | 3.2.5 | 4.0.9 | 4.0.9 | 更高；4.0.4 起支持 PostgreSQL 18 |
+| `pgroonga_database` | 3.2.5 | 4.0.9 | 4.0.9 | 更高；与 `pgroonga` 同源同版本 |
 
 ### 空间与路径规划（8 个）
 
 | 扩展 | Supabase 快照版本 | 镜像源码版本 | 安装版本 | 版本关系 |
 | --- | --- | --- | --- | --- |
-| `postgis` | 3.3.7 | 3.7.0 | 3.7.0 | 更高 |
-| `postgis_raster` | 3.3.7 | 3.7.0 | 3.7.0 | 更高 |
-| `postgis_topology` | 3.3.7 | 3.7.0 | 3.7.0 | 更高 |
-| `postgis_sfcgal` | 3.3.7 | 3.7.0 | 3.7.0 | 更高 |
+| `postgis` | 3.3.7 | 3.5.4 | 3.5.4 | 更高 |
+| `postgis_raster` | 3.3.7 | 3.5.4 | 3.5.4 | 更高 |
+| `postgis_topology` | 3.3.7 | 3.5.4 | 3.5.4 | 更高 |
+| `postgis_sfcgal` | 3.3.7 | 3.5.4 | 3.5.4 | 更高 |
 | `address_standardizer` | 3.3.7 | 3.7.0 | 3.7 | 更高；安装版本为上游 3.7 |
 | `address_standardizer_data_us` | 3.3.7 | 3.7.0 | 3.7 | 更高；安装版本为上游 3.7 |
 | `postgis_tiger_geocoder` | 3.3.7 | 2025.2 | 2025.2 | 新版采用独立的年份版本号 |
-| `pgrouting` | 3.4.1 | 4.0.2 | 4.0.2 | 更高 |
+| `pgrouting` | 3.4.1 | 3.8.0 | 3.8.0 | 更高 |
 
 ### 运维、测试与规划器（5 个）
 
 | 扩展 | Supabase 快照版本 | 镜像源码版本 | 安装版本 | 版本关系 |
 | --- | --- | --- | --- | --- |
-| `plpgsql_check` | 2.8 | 2.10.16 | 2.10 | 源码更高；安装版本为上游 2.10 |
+| `plpgsql_check` | 2.8 | 2.8.3 | 2.8 | 源码更高；安装版本为上游 2.8 |
 | `pgaudit` | 17.1 | 18.1 | 18.1 | 更高 |
 | `hypopg` | 1.4.1 | 1.4.5 | 1.4.5 | 更高 |
 | `pgtap` | 1.3.3 | 1.3.4 | 1.3.4 | 更高 |
@@ -134,24 +134,24 @@
 | `pg_search` | 0.21.4 | 0.21.4 | ParadeDB BM25 搜索扩展 |
 | `vectorscale` | 0.9.1 | 0.9.1 | pgvectorscale DiskANN 向量索引扩展 |
 | `timescaledb` | 2.32.0 | 2.32.0 | 时序数据库扩展 |
-| `age` | 1.8.0-rc0 | 1.8.0 | Apache AGE 图数据库扩展 |
+| `age` | 1.7.0-rc0 | 1.7.0 | Apache AGE 图数据库扩展 |
 | `oracle_fdw` | 2.9.0 | 1.2 | Oracle 外部数据包装器；构建时需要 Oracle Instant Client |
 | `pgagent` | 4.2.3 | 4.2 | 调度器二进制及 SQL 扩展 |
 | `credcheck` | 6.0 | 6.0.0 | 密码和凭据策略检查 |
-| `pg_hint_plan` | 1.8.1 | 1.8.1 | 执行计划提示 |
+| `pg_hint_plan` | 1.8.0 | 1.8.0 | 执行计划提示 |
 | `pg_track_settings` | 2.1.2 | 2.1.2 | 参数变更跟踪 |
 | `pg_wait_sampling` | 1.1.11 | 1.1 | 等待事件采样 |
 | `pgauditlogtofile` | 1.8.7 | 1.8 | pgaudit 日志落盘 |
-| `wal2json` | 2.7 | 不适用 | 逻辑解码输出插件，不通过 `CREATE EXTENSION` 安装 |
+| `wal2json` | 2.6 | 不适用 | 逻辑解码输出插件，不通过 `CREATE EXTENSION` 安装 |
 | `plperl`、`plperlu`、`plpython3u`、`pltcl`、`pltclu` | IvorySQL 5.6 | 1.0 | 过程语言扩展 |
 
 ## 版本说明
 
-- `pg_cron` 1.6.8、`rum` 1.3.15、`http` 1.7.2 和 `plpgsql_check` 2.10.16 是镜像中的源码发布版本；它们在 control 文件中分别声明 `1.6`、`1.3`、`1.7` 和 `2.10`，这是上游的版本号设计，不代表镜像版本低于 Supabase 快照。
+- `pg_cron` 1.6.7、`rum` 1.3.15、`http` 1.7.0 和 `plpgsql_check` 2.8.3 是镜像中的源码发布版本；它们在 control 文件中分别声明 `1.6`、`1.3`、`1.7` 和 `2.8`，这是上游的版本号设计。
 - `pg_net` 上游 Makefile 默认生成 0.20.4，但镜像构建显式传入 `EXTVERSION=0.20.5`，因此安装版本是 0.20.5。
 - `pg_graphql`、`pg_jsonschema`、`wrappers`、`pg_search` 和 `vectorscale` 的安装版本来自各自 Cargo.toml 中的 crate 版本，与源码标签一致。
-- `pgroonga` 和 `pgroonga_database` 由 PGroonga 4.1.0 同一次构建安装，两个 control 文件均声明 `default_version` 为 4.1.0。
-- `postgis_tiger_geocoder` 使用独立的年份版本号 2025.2，与 PostGIS 的 3.7.0 不是同一条版本序列。
+- `pgroonga` 和 `pgroonga_database` 由 PGroonga 4.0.9 同一次构建安装，两个 control 文件均声明 `default_version` 为 4.0.9。
+- `postgis_tiger_geocoder` 使用独立的年份版本号 2025.2，与 PostGIS 的 3.5.4 不是同一条版本序列。
 
 ## 维护建议
 
@@ -209,7 +209,7 @@ docker exec -it -u ivorysql ivorysql-build-test pgbackrest version
 - `5/bookworm/Dockerfile`：IvorySQL 5.6 源码构建及 `make -C contrib install`。
 - IvorySQL `IvorySQL_5.6` 源码中的 contrib `.control` 文件：用于核对标准 contrib 的实际 `default_version`。
 - PGroonga 4.0.4 发布说明（正式加入 PostgreSQL 18 支持）：https://github.com/pgroonga/pgroonga/releases/tag/4.0.4
-- PGroonga 4.1.0 源码标签（当前镜像固定版本，包含 `pgroonga` 和 `pgroonga_database`）：https://github.com/pgroonga/pgroonga/tree/4.1.0
+- PGroonga 4.0.9 源码标签（当前镜像固定版本，包含 `pgroonga` 和 `pgroonga_database`）：https://github.com/pgroonga/pgroonga/tree/4.0.9
 - `pg_hashids` 上游仓库：https://github.com/iCyberon/pg_hashids
 - `pg_hashids` 快照提交 `cd0e1b31d52b394a0df64079406a14a4f7387cd6` 的 control 文件声明 `default_version = '1.3'`。
 

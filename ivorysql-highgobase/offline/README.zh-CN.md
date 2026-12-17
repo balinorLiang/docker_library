@@ -31,7 +31,7 @@ offline/
 <extension>-<version>.tar
 ```
 
-例如 `pgvector-0.8.7.tar`、`postgis-3.7.0.tar`、`ivorysql-5.6.tar`。
+例如 `pgvector-0.8.7.tar`、`postgis-3.5.4.tar`、`ivorysql-5.6.tar`。
 每个 tarball 顶层是 `<extension>-<version>/`，离线构建用
 `tar --strip-components=1` 解包。`SOURCES.tsv` 为四列：
 
