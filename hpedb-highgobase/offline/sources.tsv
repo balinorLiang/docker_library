@@ -16,7 +16,6 @@ hpedb|IvorySQL/hpedb|v1.0.4|git|0|1.0.4
 #
 # Core extensions
 postgis|postgis/postgis|3.5.4|git|0|3.5.4
-pointcloud|pgpointcloud/pointcloud|v1.2.5|git|0|1.2.5
 pgrouting|pgRouting/pgrouting|v3.8.0|git|0|3.8.0
 timescaledb|timescale/timescaledb|2.32.0|git|0|2.32.0
 age|apache/age|PG18/v1.7.0-rc0|git|0|1.7.0-rc0
@@ -36,12 +35,8 @@ pgaudit|pgaudit/pgaudit|18.1|git|0|18.1
 pgauditlogtofile|fmbiete/pgauditlogtofile|v1.8.7|git|0|1.8.7
 credcheck|HexaCluster/credcheck|v6.0|git|0|6.0
 pg_hint_plan|ossc-db/pg_hint_plan|REL18_1_8_0|git|0|1.8.0
-pg_qualstats|powa-team/pg_qualstats|2.1.4|git|0|2.1.4
-pg_stat_kcache|powa-team/pg_stat_kcache|REL2_3_2|git|0|2.3.2
 pg_track_settings|rjuju/pg_track_settings|2.1.2|git|0|2.1.2
 pg_wait_sampling|postgrespro/pg_wait_sampling|v1.1.11|git|0|1.1.11
-pglogical|2ndQuadrant/pglogical|REL2_4_8|git|0|2.4.8
-pgsphere|postgrespro/pgsphere|1.5.2|git|0|1.5.2
 pgtap|theory/pgtap|v1.3.4|git|0|1.3.4
 pg_repack|reorg/pg_repack|ver_1.5.3|git|0|1.5.3
 rum|postgrespro/rum|1.3.15|git|0|1.3.15
@@ -49,7 +44,6 @@ wal2json|eulerto/wal2json|wal2json_2_6|git|0|2.6
 pgvector|pgvector/pgvector|v0.8.7|git|0|0.8.7
 http|pramsey/pgsql-http|v1.7.0|git|0|1.7.0
 plpgsql_check|okbob/plpgsql_check|v2.8.3|git|0|2.8.3
-plprofiler|bigsql/plprofiler|REL4_2_5|git|0|4.2.5
 address_standardizer|postgis/address_standardizer|v3.7.0|git|0|3.7.0
 postgis_tiger_geocoder|postgis/postgis_tiger_geocoder|2025.2|git|0|2025.2
 pg_graphql|supabase/pg_graphql|v1.6.3|git|0|1.6.3

@@ -228,14 +228,14 @@ HighgoBase:
 - Spatial and analytics: `postgis`, `address_standardizer`,
   `address_standardizer_data_us`, `postgis_raster`, `postgis_topology`,
   `postgis_sfcgal`, `postgis_tiger_geocoder`, `pgrouting`, `timescaledb`,
-  `age`, `pg_sphere`, `pointcloud`
+  `age`
 - HPEDB built-ins: `ivorysql_ora`, `ora_btree_gin`, `ora_btree_gist`,
   `gb18030_2022`, `plpgsql`, and the complete HPEDB contrib set
 - Language runtimes: `plperl`, `plperlu`, `plpython3u`, `pltcl`, `pltclu`
 - Operations: `pgaudit`, `pgauditlogtofile`, `credcheck`, `pg_hint_plan`,
-  `pg_stat_kcache`, `pg_wait_sampling`, `pg_qualstats`, `pg_track_settings`,
-  `pglogical`, `pg_repack`, `hypopg`, `plpgsql_check`, `pgtap`, `oracle_fdw`,
-  `http`, plus the `wal2json` logical decoding output plugin
+  `pg_wait_sampling`, `pg_track_settings`, `pg_repack`, `hypopg`,
+  `plpgsql_check`, `pgtap`, `oracle_fdw`, `http`, plus the `wal2json` logical
+  decoding output plugin
 
 [EXTENSIONS.md](EXTENSIONS.md) is the complete inventory: it lists all 59
 HPEDB-bundled control-backed extensions, the loadable modules without control

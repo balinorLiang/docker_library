@@ -235,7 +235,7 @@ ENV IVORY_MAJOR=5 \
     HPEDB_VERSION=1.0.4 \
     POSTGRES_INITDB_ARGS="--encoding=UTF8 --locale=C.UTF-8 --dbmode=pg" \
     IVORYSQL_NATIVE_USER=ivorysql \
-    IVORYSQL_SHARED_PRELOAD_LIBRARIES="timescaledb,gb18030_2022,pg_stat_statements,pg_net,pgsodium,supabase_vault,pg_cron,pg_search,credcheck,pgaudit,pgauditlogtofile,pg_stat_kcache,pg_wait_sampling,pg_qualstats,pglogical,pg_hint_plan"
+    IVORYSQL_SHARED_PRELOAD_LIBRARIES="timescaledb,gb18030_2022,pg_stat_statements,pg_net,pgsodium,supabase_vault,pg_cron,pg_search,credcheck,pgaudit,pgauditlogtofile,pg_wait_sampling,pg_hint_plan"
 
 ENV PGDATA=/var/local/ivorysql/ivorysql-5/data \
     PATH=/var/local/ivorysql/ivorysql-5/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \

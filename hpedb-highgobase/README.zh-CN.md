@@ -178,10 +178,10 @@ docker save hpedb-highgobase:1.0.4 -o images/hpedb-highgobase-1.0.4.tar
 - Supabase：`pg_graphql`、`pg_net`、`pgsodium`、`supabase_vault`、`pg_jsonschema`、`wrappers`、`index_advisor`、`pgjwt`、`pg_hashids`
 - 队列与调度：`pgmq`、`pg_cron`、`pg_partman`；`pgagent` 二进制及 SQL 扩展
 - 搜索与向量：`pg_search`、`vector`、`vectorscale`（pgvectorscale DiskANN）、`pgroonga`、`pgroonga_database`、`pg_trgm`、`rum`
-- 空间与分析：`postgis`、`address_standardizer`、`address_standardizer_data_us`、`postgis_raster`、`postgis_topology`、`postgis_sfcgal`、`postgis_tiger_geocoder`、`pgrouting`、`timescaledb`、`age`、`pg_sphere`、`pointcloud`
+- 空间与分析：`postgis`、`address_standardizer`、`address_standardizer_data_us`、`postgis_raster`、`postgis_topology`、`postgis_sfcgal`、`postgis_tiger_geocoder`、`pgrouting`、`timescaledb`、`age`
 - HPEDB 内置扩展：`ivorysql_ora`、`ora_btree_gin`、`ora_btree_gist`、`gb18030_2022`、`plpgsql`，以及完整的 HPEDB contrib 集
 - 语言运行时：`plperl`、`plperlu`、`plpython3u`、`pltcl`、`pltclu`
-- 运维：`pgaudit`、`pgauditlogtofile`、`credcheck`、`pg_hint_plan`、`pg_stat_kcache`、`pg_wait_sampling`、`pg_qualstats`、`pg_track_settings`、`pglogical`、`pg_repack`、`hypopg`、`plpgsql_check`、`pgtap`、`oracle_fdw`、`http`，以及 `wal2json` 逻辑解码输出插件
+- 运维：`pgaudit`、`pgauditlogtofile`、`credcheck`、`pg_hint_plan`、`pg_wait_sampling`、`pg_track_settings`、`pg_repack`、`hypopg`、`plpgsql_check`、`pgtap`、`oracle_fdw`、`http`，以及 `wal2json` 逻辑解码输出插件
 
 [EXTENSIONS.md](EXTENSIONS.md) 是完整清单：列出 59 个 HPEDB 自带且有 control 文件的扩展、无 control 文件的可加载模块，以及所有第三方扩展的源码固定版本和安装版本。
 

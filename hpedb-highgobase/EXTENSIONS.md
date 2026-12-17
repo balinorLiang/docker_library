@@ -137,8 +137,6 @@ ICU 72.
 | `pgrouting` | `github.com/pgRouting/pgrouting` | `v3.8.0` | 3.8.0 | 3.8.0 |
 | `timescaledb` | `github.com/timescale/timescaledb` | `2.32.0` | 2.32.0 | 2.32.0 |
 | `age` | `github.com/apache/age` | `PG18/v1.7.0-rc0` | 1.7.0-rc0 | 1.7.0 |
-| `pg_sphere` | `github.com/postgrespro/pgsphere` | `1.5.2` | 1.5.2 | 1.5.2 |
-| `pointcloud` | `github.com/pgpointcloud/pointcloud` | `v1.2.5` | 1.2.5 | 1.2.5 |
 
 `address_standardizer` is versioned independently from PostGIS core. Its
 repository currently publishes only the `v3.7.0` tag, and the extension does
@@ -160,20 +158,16 @@ PostGIS core extensions are pinned to 3.5.4.
 | `pgtap` | `github.com/theory/pgtap` | `v1.3.4` | 1.3.4 | 1.3.4 |
 | `pg_repack` | `github.com/reorg/pg_repack` | `ver_1.5.3` | 1.5.3 | 1.5.3 |
 | `wal2json` | `github.com/eulerto/wal2json` | `wal2json_2_6` | 2.6 | n/a (logical decoding plugin) |
-| `pglogical` | `github.com/2ndQuadrant/pglogical` | `REL2_4_8` | 2.4.8 | 2.4.8 |
 | `pg_cron` | `github.com/citusdata/pg_cron` | `v1.6.7` | 1.6.7 | 1.6 |
 | `pg_partman` | `github.com/pgpartman/pg_partman` | `v5.5.0` | 5.5.0 | 5.5.0 |
 | `pgaudit` | `github.com/pgaudit/pgaudit` | `18.1` | 18.1 | 18.1 |
 | `pgauditlogtofile` | `github.com/fmbiete/pgauditlogtofile` | `v1.8.7` | 1.8.7 | 1.8 |
 | `credcheck` | `github.com/HexaCluster/credcheck` | `v6.0` | 6.0 | 6.0.0 |
 | `pg_hint_plan` | `github.com/ossc-db/pg_hint_plan` | `REL18_1_8_0` | 1.8.0 | 1.8.0 |
-| `pg_qualstats` | `github.com/powa-team/pg_qualstats` | `2.1.4` | 2.1.4 | 2.1.4 |
-| `pg_stat_kcache` | `github.com/powa-team/pg_stat_kcache` | `REL2_3_2` | 2.3.2 | 2.3.2 |
 | `pg_track_settings` | `github.com/rjuju/pg_track_settings` | `2.1.2` | 2.1.2 | 2.1.2 |
 | `pg_wait_sampling` | `github.com/postgrespro/pg_wait_sampling` | `v1.1.11` | 1.1.11 | 1.1 |
 | `hypopg` | `github.com/hypopg/hypopg` | `1.4.5` | 1.4.5 | 1.4.5 |
 | `plpgsql_check` | `github.com/okbob/plpgsql_check` | `v2.8.3` | 2.8.3 | 2.8 |
-| `plprofiler` | `github.com/bigsql/plprofiler` | `REL4_2_5` | 4.2.5 | 4.2 |
 | `oracle_fdw` | `github.com/laurenz/oracle_fdw` | `ORACLE_FDW_2_9_0` | 2.9.0 | 1.2 |
 | `pgagent` | `github.com/pgadmin-org/pgagent` | `pgagent-4.2.3` | 4.2.3 | 4.2 (binary + SQL extension) |
 
