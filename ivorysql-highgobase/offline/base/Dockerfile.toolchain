@@ -86,6 +86,7 @@ RUN set -eux; \
         libxml2-dev \
         libxslt1-dev \
         libxxhash-dev \
+        libyaml-dev \
         libzstd-dev \
         llvm \
         llvm-dev \
